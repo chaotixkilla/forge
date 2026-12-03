@@ -2,51 +2,52 @@
 
 Activated by `--coordinate`, or by a yes to [offer-to-coordinate](../rules/offer-to-coordinate.md), referenced from there.
 
-Under this module this session builds none of the round's units: worker sessions build them, each running [worker](worker.md). It is the round's only filer. Messages go through [sessions](../../sessions/SKILL.md). A piece that can't go on is reported to the user; work isn't moved between workers mid-round. (basis: maintainer, 2026-11-19, rebalancing left out of scope)
+Under this module this session builds none of the round's units: worker sessions build them, each running [worker](worker.md), started, read and resumed through [coordination](../../coordination/SKILL.md). It is the round's only filer and only merger. A piece that can't go on is reported to the user; work isn't moved between workers mid-round. (basis: maintainer, 2026-11-19, rebalancing left out of scope)
 
-Every worker runs on this machine, in a worktree of this repository, so its branch merges here. A resumed coordinator never builds a unit, and sends each worker the task, its worker number and the previous address with its own.
+## Start the round
 
-## Split the ownership
+Number the pieces 1 to N in the round's unit order; piece n is `<key>-p<n>` to coordination, as its unit, its worker's name and its task key, while the round's units keep their own ids, which its brief lists. Then:
+1. Commit the task branch, and run every piece's test routine on it: this is the first passing run each merge is measured against, and a test failing here is noted as failing before the round.
+2. Read each executor's availability through [delegate](../../delegate/SKILL.md), and tell the user the round uses about N+1 sessions' usage, and which roles go to which executor.
+3. For each piece in order, up to the capacity coordination reports, the rest starting in order as earlier workers end: where the host makes no worktree, cut its branch `<task branch>-p<n>` at the task branch's local head itself, and make its worktree on that branch as it is through [workspace](../../workspace/SKILL.md), keyed by the worker's name; then start its worker through coordination with its brief:
+   - the line `work --task=<key>-p<n> --worker-of=<key>`, and the act;
+   - its units by id, with the parts of the round's brief they need, and the act's per-unit steps to run for them;
+   - the files it may change, each shared file named as shared with the pieces that share it;
+   - its test routine: the test commands the plan names for its units, else those of the CI jobs scoped to paths its files are under, else the project's whole test command; which one each piece got is written in the round's plan;
+   - the project's commit rule;
+   - the role of each step of its units that can be delegated, named by its key in `tools.delegate.roles`, else by delegate's default names (`develop.implement`, and `review.counter` for a counter-review): a step with a role goes through delegate, whose role map chooses the executor, whatever the step's size. (basis: maintainer, 2026-12-03 — a worker that judged a step too small to delegate departed from the role map unsaid)
+4. Write the round's plan, with each piece's worker and its baseline test results, to the coordinator record through coordination's update of its state; record the workers in the act marker's `coordinating`; and set `waiting` to `messages` on the row of each step the workers run, until its piece is accepted.
+5. Wait without polling: on a host whose coordinator is woken when a worker stops, end the turn; otherwise watch the round's results with the harness's monitor where it has one, which wakes this session when a result is written, and without one end the turn telling the user that nothing will wake it and to ask for the overview.
 
-Number the pieces 1 to N in the round's unit order; piece n is `worker-<n>`, its working task key `<key>-w<n>`. Before any prompt goes out, commit on the task branch, for each file more than one piece changes:
-- **An ordered list or table,** where the order changes what the project does: one placeholder line per unit that adds entries, in the file's comment syntax, `reserved <key> <unit id>`, where the list's own order puts that unit's entries, else at its end in unit order. A worker replaces only its own units' placeholders; any other change is asked for.
-- **A file each piece only appends to:** for each worker, an empty block between the lines `begin <key> worker-<n>` and `end <key> worker-<n>`, in the file's comment syntax, at the place the file takes additions, in worker order. A worker writes only inside its own. A file with no comment syntax, or no such place, is an ordered list.
+## Every turn
 
-Then run every worker's test routine (below) on the task branch: this is the first passing run each merge is measured against, and a test failing here is noted as failing before the round and never sends a merge back.
+Before saying anything about the round, render the overview through coordination, and end the turn by putting the next decision through it when one is queued. A worker the overview shows paused or answered is resumed through coordination with that reason, which settles the timing. Then, in what the turn says or does:
+- **Running is said only after a check.** A worker's state is the overview's, with its age; never from memory.
+- **CI is watched only through the [ci](../../ci/SKILL.md) port;** settled means at least one check reported and a known merge state.
+- **Ready means mergeable** against the base and the integration line, and green, checked just before any ready message or review request.
+- **A stack is pushed or re-run in waves**, the lower half first, each settled before the next.
+- **An answer about how the code behaves cites the code it read.**
+- **Every ask is a card** through coordination, one per turn unless the user asked for batching; never a list kept in the conversation.
 
-Write the split, each worker's units, files and blocks, into the round's brief.
+(basis: field reports 2026-11-30 and 2026-12-02, ratified as the reliability rules)
 
-## Hand out the prompts
+## Decide
 
-Learn this session's address through sessions, by the name `coordinator`. Give the user one prompt per worker, each ready to paste into a new session in this repository on this machine:
+A call the coordinator makes that changes an interface, a data model or a requirement between pieces is filed as a `proposed` decision, its body opening "Proposed by the coordinating session", its decider the scope source's decider when it departs from the source, else the task's outside decider when it is tier 1, else, or with neither, the user; the workers build on it as proposed while the user is told. It is raised as a coordinator card when the next brief or send-back depends on it; a card never gates a worker's own action. (basis: field findings, 2026-11-25)
 
-> You're worker-&lt;n&gt; on praxis task &lt;key&gt;, coordinated by &lt;address&gt; over &lt;transport&gt;. Run praxis work with `--task=<key>-w<n> --worker-of=<address>`, and use that transport. Report in and wait for a brief.
+## Accept a result
 
-A worker that says it can't reach the transport is given its prompt again over the transport that needs nothing installed. Tell the user the round now uses about N+1 sessions' usage.
+When a worker's status is done, collect its result and check it here, in this order; the first that fails returns the task branch to before the merge, records the send-back through coordination with the failure, and resumes the worker with it:
+1. **Merge** the worker's branch at the result's last commit into the task branch, as a merge commit naming the piece and its units. A conflict is resolved here, shared files included, and filed as a finding of the round.
+2. **Names.** In each code file the merge changes, its top-level definitions (functions, classes, variables and constants defined at module level, or at the top level of the file where the language has no modules) against those the task branch defines in the same file or the files sharing its namespace. A name defined twice, the second not said by the brief to replace the first, fails, and goes back to the worker whose commit merged later. Worker names never carry a piece's mark into the product's code. (basis: maintainer, 2026-11-19)
+3. **Tests.** Every piece's test routine, by its commands. A test that passed on the task branch's latest passing run, the round's first or the one after its latest accepted merge, and fails now fails the merge; a test the worker added fails it when it fails; one failing before the round never does. (basis: derived from the round's first passing run)
+4. **Lint and start**, after a merge whose conflicts were resolved here, or whose piece changed a shared file or lists `resolved_conflicts`, since workers resolve conflicts while rebasing: the project's lint, and an import or start of the app, or, for a project with no app, the build or import check its CI names; with neither, skipped and said. (routed to maintainer: a library's build stands in for the start; the check exists to catch a broken resolution)
 
-## Brief each worker as it checks in
-
-A check-in names its `worker-<n>`. Cut its branch `<task branch>-w<n>` at the task branch's local head, make its worktree on that branch through [workspace](../../workspace/SKILL.md) by its working task key, and send its brief:
-- its worktree, branch and working task key;
-- its units by id, with the parts of the round's brief they need;
-- its blocks and placeholders;
-- the test routine: the test commands the plan or the project's CI names for its units' areas, else the commands its first commit report names its test step ran;
-- the project's commit rule.
-
-## While they work
-
-- **Answer** a worker's question from the round's brief. One the brief doesn't settle goes to the user, as run-the-act allows. Each answer is a finding of the round, filed with the next filing. An answer that makes a design call the brief doesn't settle — one that changes an interface, a data model or a requirement between pieces, as removing a contradiction between them does — is filed as a `proposed` decision, its body opening "Proposed by the coordinating session", its decider the scope source's decider when it departs from the source, else the task's outside decider when it is tier 1, else, or with neither, the user, and the worker builds on it as proposed while the user is told; it is never filed as settled design. Calls between sibling tasks, rather than one task's workers, wait on a cross-task coordination mode not yet built. (basis: field findings, 2026-11-25 — a coordinator's calls entered sibling documents as settled with no decider)
-- **File** each result a worker reports as the round's, through document, as it arrives, under its step and unit, labelled with the worker, and record the step's outcome on this session's marker. A unit is `done` once its last commit is merged and its checks pass.
-- **Merge** each reported commit: merge the worker's branch at that commit into the task branch, a merge commit naming the worker and unit, then check, in this order:
-  - **Names.** In each code file the merge changes, its top-level names, the functions, classes, variables and constants, against the names the task branch defines where the language resolves them together: the file, or the files sharing one namespace. A name defined twice, the second not said by the brief or its unit to replace the first, returns the task branch to before the merge and goes back to the worker whose commit merged later, to rename. Worker names never carry a worker's mark into the product's code. (basis: maintainer, 2026-11-19, prefixes refused in delivered code)
-  - **Tests.** Every worker's test routine, by its commands, not as a step. A test that passed on the task branch's last passing run and fails now returns the task branch to before the merge and sends the worker the failure. A filed result this contradicts is corrected in the next filing.
-  - A conflict inside a block or placeholder is that block's owner's to fix; send it back. Any other conflict is resolved here and filed as a finding.
-- **Once a merge's checks pass,** tell every worker to rebase onto the task branch before its next commit.
+When all pass, record the acceptance through coordination, end the worker, file its result through [document](../../document/SKILL.md) once per unit and step it covers, labelled with its piece, and record each of those steps' outcomes on this session's marker. Every filing this session makes during the round carries the round's [coordinated-round](../../document/rules/types/coordinated-round.md) page, its pieces as the overview last read them and each accepted merge with its commit and time; when it lands, write the page's link and the filing's time to the coordinator record's `page` through coordination's update of its state. A filing that fails leaves the merged pieces behind on the page until one lands. A unit is `done` once its piece is accepted.
 
 ## Close out once
 
-When every worker has said its units are done and its last commit is merged:
-- remove every block's begin and end lines, and any placeholder left, in one commit;
+When every piece is accepted:
 - run the act's steps that follow its per-unit ones, and [close-out](../phases/04-close-out.md) once, delivering the round as one review request from the task branch, its units listed in unit order (basis: maintainer, 2026-11-19, one request, since units built in parallel merge interleaved);
-- file who built which unit and each merge with its commit, in the round's task history;
-- tell each worker the round is closed and its session can end; then, through workspace, with the task branch as the integration line, tear each worker's environment down and remove its worktree; delete its merged `-w<n>` branch; remove its act marker and runs folder; and clear the round's messages through sessions.
+- file who built which piece and each merge with its commit, in the round's task history;
+- once the review request is open (until then, the close-out says the teardown is pending, and does it when the request opens), through workspace, with the task branch as the integration line, tear each piece's environment down and remove its worktree; delete its merged `-p<n>` branch; remove its act marker and runs folder.

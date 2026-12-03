@@ -10,7 +10,7 @@ metadata:
     --tidy: run no act; offer to clear what finished or idle tasks left — worktrees, environments, unused shared images and caches — activates the tidy module
     --dry-run: show the act, the steps it would propose and what would be recorded, without running a step or writing anything — activates the dry-run module
     --coordinate: run the round as a coordinator of worker sessions, one per independent piece of its units, without offering it first — activates the coordinate module
-    --worker-of=<address>: run as a worker session that builds the units the named coordinating session briefs it with — activates the worker module
+    --worker-of=<task key>: run as a worker session that builds one piece of the named task's coordinated round, from the brief it was started with — activates the worker module
 ---
 Usage & examples — when to reach for this skill, and concrete flag invocations: see [usage.md](usage.md).
 

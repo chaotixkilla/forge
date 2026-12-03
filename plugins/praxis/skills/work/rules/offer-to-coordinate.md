@@ -1,6 +1,6 @@
 # Offer to coordinate
 
-Work that splits into independent pieces can run in parallel: this session coordinates, and one worker session builds each piece. That multiplies the usage, so it is offered once, never assumed. (basis: maintainer, 2026-11-19, after the visual library's build, which ran as a coordinator and three workers)
+Coordinating multiplies the usage, so it is offered once, never assumed. (basis: maintainer, 2026-11-19, after the visual library's build, which ran as a coordinator and three workers)
 
 ## When it is offered
 
@@ -16,7 +16,7 @@ Every unit is in exactly one piece, and the units split into as many pieces as t
 
 One question, put as [ask-while-the-user-is-here](../../gather/rules/ask-while-the-user-is-here.md) says, suggesting N, the number of pieces:
 
-> This splits into N workstreams: run this session as coordinator with N worker sessions? It uses about N+1 sessions' usage.
+> This splits into N workstreams: run this session as coordinator and start N worker sessions? It uses about N+1 sessions' usage, some of it moved to other executors as the role map says.
 
 Under it, one line per piece names its units. Above five pieces it adds that the coordinator's merging becomes the bottleneck beyond five workers, and offers a grouped split of five or fewer: pieces joined by slice, those serving one slice together, the two with the fewest units joined first, the earlier in unit order on a tie. The user picks N, the grouped number, any number between, or no; a number below N joins pieces the same way. Its default is **no**: the round runs as it would have. A run that can't ask takes no. (basis: maintainer, 2026-11-19 — no hard cap; merging load is the real limit)
 

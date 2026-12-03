@@ -39,7 +39,7 @@ A rework after peer review first pushes each branch it changed through the vcs p
 
 ## After a revision
 
-A revision ([open-the-task](../phases/02-open-the-task.md)) pushes and delivers as a rework does, but posts no replies, since it answers no comment. Its comment on what changed links from the head the entry's links record when it opens to the new one. It asks no reviewer again, but as [open-the-task](../phases/02-open-the-task.md)'s A revision says for a review on an earlier head. (basis: maintainer, 2026-10-19)
+A revision ([open-the-task](../phases/02-open-the-task.md)) pushes and delivers as a rework does, but posts no replies, since it answers no comment. Its comment on what changed links from the head the entry's links record when it opens to the new one. It asks no reviewer again, but as [rounds](rounds.md)'s A revision says for a review on an earlier head. (basis: maintainer, 2026-10-19)
 
 ## Link the originating work, and route it to reviewers
 

@@ -27,8 +27,7 @@ TONES = {
     "unchecked": {"none", "(none)", "low", "withdrawn", "superseded", "not recorded", "n/a", "unknown"},
 }
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
-FONTS = ("https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600"
-         "&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap")
+FONTS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
 
 
 KIND_WORDS = {"SRC": "Source element", "REQ": "Requirement", "AC": "Acceptance criterion", "Q": "Question", "DEC": "Decision", "BRF": "Brief", "RISK": "Risk",
@@ -36,7 +35,7 @@ KIND_WORDS = {"SRC": "Source element", "REQ": "Requirement", "AC": "Acceptance c
               "TEST": "Test", "GRAD": "Graduation criterion", "THR": "Threat", "PTH": "Privacy threat", "MIT": "Mitigation", "ELM": "Element of the system",
               "SCR": "Screening criterion", "VEN": "Vendor", "RST": "Restore path", "RDY": "Readiness check", "BRK": "Breaking change", "MSG": "Notice",
               "A11Y": "Accessibility finding", "TERM": "Term", "FAQ": "FAQ answer", "DES": "Design section", "QG": "Quality goal", "IFC": "Interface",
-              "NS": "North-star goal", "SLO": "Objective", "ALR": "Alert", "PROC": "Procedure", "AGR": "Agreement", "OVW": "Overview"}
+              "NS": "North-star goal", "SCN": "Scenario", "SLO": "Objective", "ALR": "Alert", "PROC": "Procedure", "AGR": "Agreement", "OVW": "Overview", "PCE": "Piece"}
 ID_PAT = re.compile(r"(?<![:\w-])(" + "|".join(sorted(KIND_WORDS, key=len, reverse=True)) + r")-(\d+)\b")
 
 
@@ -332,6 +331,16 @@ def body_text(item):
     return body_only(item) or item.get("title", "")
 
 
+def nw(n, one, many=None):
+    """A count with its noun, singular for one: 1 gate, 2 gates."""
+    return f"{n} {one if n == 1 else many or one + 's'}"
+
+
+def ag(n, one, many):
+    """The word that agrees with a count: one for 1, many otherwise."""
+    return one if n == 1 else many
+
+
 class Model:
     def __init__(self, store):
         self.items = store.get("items", []) if store else []
@@ -370,7 +379,7 @@ class Model:
         units = self.into(r["id"], "serves", "unit")
         if self.holds(r) or (acs and all(self.holds(self.by[a]) for a in acs)):
             return "met"
-        if any(self.holds(self.by[a]) for a in acs) or any((self.by[u].get("fields") or {}).get("ships in") for u in units):
+        if any(self.holds(self.by[a]) for a in acs) or any(unit_stage(self.by[u]) != "todo" for u in units):
             return "partly"
         return "not yet"
 
@@ -393,7 +402,7 @@ def trace_data(m):
     for u in sorted(units, key=lambda u: (u.get("fields") or {}).get("order") or 0):
         f = u.get("fields") or {}
         data["work"].append({"id": u["id"], "label": f.get("ships in") or u["id"], "title": u.get("title", ""),
-                             "merged": bool(f.get("ships in")), "body": body_text(u)})
+                             "merged": is_merged(u), "built": unit_stage(u) == "built", "body": body_text(u)})
         for t in m.out(u, "serves"):
             if t in req_ids:
                 data["links"].append([u["id"], t])
@@ -564,7 +573,7 @@ def register_html(m, trace=None):
                      f'<b>{len(people[p_])}</b><span>{html.escape(p_)}</span><em>{t1} tier 1</em></button>')
     nod = [i for i in waiting if not (i.get("fields") or {}).get("decider")]
     t1w = [i for i in waiting if (i.get("fields") or {}).get("tier") == "1"]
-    ins = [("next", f'{len(waiting)} questions and decisions are waiting (open, leaning or proposed); {len(t1w)} of them are tier 1.')]
+    ins = [("next", f'{nw(len(waiting), "question or decision", "questions and decisions")} {ag(len(waiting), "is", "are")} waiting (open, leaning or proposed); {len(t1w)} of them {ag(len(t1w), "is", "are")} tier 1.')]
     if nod:
         ins.append(("bottleneck", f'{len(nod)} have nobody named to decide them, ' + (f'including tier-1 {" ".join(i["id"] for i in nod if (i.get("fields") or {}).get("tier") == "1")}.' if any((i.get("fields") or {}).get("tier") == "1" for i in nod) else "none of them tier 1.")))
     out = [insights_html(ins), f'<div class="chipset ptiles" data-filter="decider">{"".join(tiles)}</div>'
@@ -620,8 +629,9 @@ def register_html(m, trace=None):
                 f = i.get("fields") or {}
                 inner = card(i)
                 return (f'<details class="req" data-decider="{html.escape(who(i))}"><summary><i class="st"></i><span class="id">{i["id"]}</span><span class="shall">{inline(i.get("title", ""))}</span>'
-                        f'<span>{cell(i.get("state", ""))}<span class="muted small">{html.escape(str(i.get("decide_by") or ""))}</span></span></summary><div class="more">{inner}</div></details>')
-            body_ = f'<div class="reqs">{"".join(qrow(i) for i in items)}</div>'
+                        f'<span class="cx-who">{html.escape(who(i))}</span>{age_cell(i, True)}'
+                        f'<span class="cx-state">{cell(i.get("state", ""))}<span class="muted small">{html.escape(str(i.get("decide_by") or ""))}</span></span></summary><div class="more">{inner}</div></details>')
+            body_ = f'<div class="reqs cx-q cx-q-open">{queue_head(True)}{"".join(qrow(i) for i in items)}</div>'
         out.append(f'<section class="stream"><h3 class="sub">{head} <span class="count">{len(items)}</span></h3><p class="caption">{note}</p>{body_}</section>')
     decided = cut(m, "register", decided)
     if decided:
@@ -630,7 +640,8 @@ def register_html(m, trace=None):
             f = d.get("fields") or {}
             agr = next((a for a in m.items if False), None)
             rows.append(f'<details class="req"><summary><i class="st st-met"></i><span class="id">{d["id"]}</span>'
-                        f'<span class="shall">{inline(d.get("title", ""))}</span><span class="chip c-holds">agreed</span></summary><div class="more">'
+                        f'<span class="shall">{inline(d.get("title", ""))}</span><span class="cx-who">{html.escape(f.get("decider") or "")}</span>{age_cell(d, False)}'
+                        '<span class="chip c-holds cx-state">agreed</span></summary><div class="more">'
                         + (f'<p><b>Chosen.</b> {inline(f["chosen"])}</p>' if f.get("chosen") else "")
                         + ('<h4>Gains</h4><ul class="checks-list">' + "".join(f'<li class="ok">{inline(x)}</li>' for x in f.get("gains", [])) + '</ul>' if f.get("gains") else "")
                         + ('<h4>Costs</h4><ul class="checks-list">' + "".join(f'<li class="warn">{inline(x)}</li>' for x in f.get("costs", [])) + '</ul>' if f.get("costs") else "")
@@ -639,8 +650,25 @@ def register_html(m, trace=None):
                         f'<div><dt>Confidence</dt><dd>{html.escape(f.get("confidence") or "not stated")}</dd></div>'
                         f'<div><dt>Confirmed by</dt><dd>{inline(f.get("confirmation") or "not stated")}</dd></div>'
                         f'<div><dt>Reopen when</dt><dd>{inline(f.get("revisit when") or "not stated")}</dd></div></dl></div></details>')
-        out.append(f'<section class="stream decided" data-decider="__all"><h2>Already decided <span class="count">{len(decided)}</span></h2><div class="reqs">{"".join(rows)}</div></section>')
+        out.append(f'<section class="stream decided" data-decider="__all"><h2>Already decided <span class="count">{len(decided)}</span></h2><div class="reqs cx-q cx-q-done">{queue_head(False)}{"".join(rows)}</div></section>')
     return "".join(out)
+
+
+def queue_head(waiting):
+    """The column labels over a register list; hidden from assistive tech, which reads each row's own cells."""
+    cols = ("", "ID", "Waiting for", "Decider", "Waiting", "State") if waiting else ("", "ID", "Decision", "Decided by", "Filed", "State")
+    return '<div class="cx-qhead" aria-hidden="true">' + "".join(f"<span>{c}</span>" for c in cols) + "</div>"
+
+
+def age_cell(i, waiting):
+    """A register row's age: days from filing to the snapshot's as-of day while it waits, the day it was filed once decided."""
+    import datetime
+    filed = _day(i.get("first_filed"))
+    if not filed:
+        return '<span class="cx-age"></span>'
+    upto = AS_OF[0] or datetime.date.today()
+    text = f"{max(0, (upto - filed).days)}d" if waiting else f"{filed.day} {MONTHS[filed.month - 1]}"
+    return f'<span class="cx-age" title="Filed {filed.day} {MONTHS[filed.month - 1]} {filed.year}">{text}</span>'
 
 
 def gate_extras(m, g):
@@ -740,9 +768,10 @@ def cutover_html(m):
             it = m.by.get(t, {})
             k = it.get("kind")
             if k == "unit":
-                pr = (it.get("fields") or {}).get("ships in")
-                before.append(f'<li class="{"ok" if pr else "todo"}">{inline(it.get("title", ""))} <span class="muted">· '
-                              + (f'merged in {html.escape(pr)}' if pr else "not built yet") + "</span></li>")
+                pr, st_ = (it.get("fields") or {}).get("ships in"), unit_stage(it)
+                before.append(f'<li class="{ {"merged": "ok", "built": "warn"}.get(st_, "todo")}">{inline(it.get("title", ""))} <span class="muted">· '
+                              + ((f'merged in {html.escape(pr)}' if pr else "merged") if st_ == "merged" else
+                                 (f'built, waiting to merge in {html.escape(pr)}' if pr else "built, waiting to merge") if st_ == "built" else "not built yet") + "</span></li>")
             elif k:
                 settled = it.get("state") in ("agreed", "recorded")
                 what = {"question": "answered" if settled else "still open", "decision": "agreed" if settled else "not agreed yet",
@@ -790,7 +819,7 @@ def cutover_html(m):
     cells = []
     for g in gates:
         bl = m.out(g, "blocked-by")
-        done = sum(1 for t in bl if (m.by.get(t, {}).get("kind") == "unit" and (m.by[t].get("fields") or {}).get("ships in"))
+        done = sum(1 for t in bl if (m.by.get(t, {}).get("kind") == "unit" and is_merged(m.by[t]))
                    or m.by.get(t, {}).get("state") in ("agreed", "recorded"))
         cells.append(f'<td class="c" data-gate="{g["id"]}"><span class="frac{" full" if bl and done == len(bl) else ""}">{done}/{len(bl)}</span></td>')
     rows.append(f'<tr><th scope="row">Before done</th>{"".join(cells)}</tr>')
@@ -811,10 +840,10 @@ def cutover_html(m):
                  '<div class="key"><span><i class="tm prep"></i> prepares, nobody sees it</span><span><i class="tm feel"></i> a switch people feel</span><span><i class="tm oneway"></i> one-way</span></div>') + needs
     nodec = [g for g in gates if not (g.get("fields") or {}).get("decides")]
     nodate = [g for g in gates if not str((g.get("fields") or {}).get("opens on") or "")[:1].isdigit()]
-    ins = [("next", f'{len(gates)} gates; {({0: "none has", 1: "1 has"}).get(sum(1 for g in gates if ran(g)), str(sum(1 for g in gates if ran(g))) + " have")} run; the next is {split(next((g for g in gates if not ran(g)), gates[0]).get("title", ""))[0] or "?"}.'),
-           ("bottleneck" if nodec else "ok", f'{len(nodec)} gates have nobody named to call go, and {len(nodate)} have no day.' if nodec or nodate else "Every gate has a day and a decider.")]
+    ins = [("next", f'{nw(len(gates), "gate")}; {({0: "none has", 1: "1 has"}).get(sum(1 for g in gates if ran(g)), str(sum(1 for g in gates if ran(g))) + " have")} run; the next is {split(next((g for g in gates if not ran(g)), gates[0]).get("title", ""))[0] or "?"}.'),
+           ("bottleneck" if nodec else "ok", f'{nw(len(nodec), "gate")} {ag(len(nodec), "has", "have")} nobody named to call go, and {len(nodate)} {ag(len(nodate), "has", "have")} no day.' if nodec or nodate else "Every gate has a day and a decider.")]
     if n_one:
-        ins.append(("ask", f'{n_one} gates are one-way: a backup and a tested restore must exist first.'))
+        ins.append(("ask", f'{nw(n_one, "gate")} {ag(n_one, "is", "are")} one-way: a backup and a tested restore must exist first.'))
     return insights_html(ins) + (f'<div class="cutover"><div><div class="gaterail"><ol>{"".join(rail)}</ol></div>'
             f'<div class="key"><span><i class="kd"></i> gate</span><span><i class="kd done"></i> has run</span>'
             f'<span><i class="kd oneway"></i> one-way: backup and tested restore first ({n_one})</span><span class="muted">Select a gate for its card.</span></div>{needs}</div>'
@@ -872,9 +901,9 @@ def metrics_html(m):
                     f'<h3><span class="id">{x["id"]}</span> {inline(x.get("title", ""))}</h3><p class="small">{inline(f.get("definition", ""))}</p>'
                     f'<p class="muted small">{arrow} · {base_note} · {html.escape(str(f.get("cadence") or "cadence not set"))}</p></div>'
                     f'{scale}<ul class="mgates">{glines or "<li class=none>no gate reads it</li>"}</ul></div>')
-    ins = [("next", f'{len(mets)} metrics; {sum(1 for x in mets if lines(x["id"]))} of them decide a gate.')]
+    ins = [("next", f'{nw(len(mets), "metric")}; {sum(1 for x in mets if lines(x["id"]))} of them decide a gate.')]
     if blind:
-        ins.append(("bottleneck", f'{len(blind)} metrics are judged against a baseline nobody has measured, so the gates that read them '
+        ins.append(("bottleneck", f'{nw(len(blind), "metric")} {ag(len(blind), "is", "are")} judged against a baseline nobody has measured, so the gates that read them '
                     f'({", ".join(sorted({c for _, cs in blind for c in cs}))}) cannot tell go from stop yet: '
                     + ", ".join(x["id"] for x, _ in blind) + '.'))
     return (f'<h3 class="sub">What the gates read</h3>' + insights_html(ins)
@@ -891,7 +920,7 @@ def map_data(m):
         f = i.get("fields") or {}
         k = i.get("kind")
         if k == "unit":
-            return bool(f.get("ships in"))
+            return is_merged(i)
         if k == "gate":
             return any(isinstance(e, dict) and e.get("outcome") for e in i.get("evidence", []))
         if k in ("question", "decision"):
@@ -932,7 +961,8 @@ def map_data(m):
         return best[n]
     ends = [n for n in nodes if nodes[n].get("kind") == "gate"] or list(nodes)
     crit = max((longest(n) for n in ends), key=lambda c: c[0], default=(0, []))[1]
-    can = [n for n in nodes if n in open_ and all(p not in open_ for p in preds.get(n, []))]  # filed order, so a render is repeatable
+    built = {n for n in nodes if nodes[n].get("kind") == "unit" and unit_stage(nodes[n]) == "built"}  # under way: neither done nor to start
+    can = [n for n in nodes if n in open_ and n not in built and all(p not in open_ for p in preds.get(n, []))]  # filed order, so a render is repeatable
     out = []
     for n, i in nodes.items():
         f = i.get("fields") or {}
@@ -1081,7 +1111,7 @@ def design_html(m, req_page=None):
         asks = [x for x in m.out(sl, "blocked-by") if m.by.get(x, {}).get("kind") in ("question", "decision")]
         decs = sorted({d for r in reqs for d in m.into(r, "serves", "decision")})
         des = sorted({d for r in reqs for d in m.into(r, "serves", "design section")}, key=lambda x: int(x.split("-")[1]))
-        shipped = [u for u in units if (m.by[u].get("fields") or {}).get("ships in")]
+        shipped = [u for u in units if unit_stage(m.by[u]) != "todo"]
         built = bool(units) and len(shipped) == len(units)
         state = "built" if built else ("part" if shipped else "todo")
         cells = "".join(f'<td class="gc s-{state}{" on" if start <= k <= end else ""}{" end" if k == end else ""}{" stagebreak" if k in breaks else ""}"></td>' for k in range(len(gates)))
@@ -1126,11 +1156,11 @@ def design_html(m, req_page=None):
     groups = [("How it is built", ("structure", "runtime", "deployment", "interface", "data")),
               ("Concerns across the design", ("security", "privacy", "observability", "version skew")),
               ("What we weighed and what it costs", ("alternative", "drawback")), ("Where the description and the code disagree", ("inconsistency",))]
-    built = sum(1 for sl in slices if all((m.by[u].get("fields") or {}).get("ships in") for u in m.into(sl["id"], "serves", "unit")) and m.into(sl["id"], "serves", "unit"))
+    built = sum(1 for sl in slices if all(unit_stage(m.by[u]) != "todo" for u in m.into(sl["id"], "serves", "unit")) and m.into(sl["id"], "serves", "unit"))
     dis = [d for d in m.kind("design section") if (d.get("fields") or {}).get("aspect") == "inconsistency"]
     ins = [("next", f'{len(slices)} slices from the copy to the contract; {built} built.')]
     if dis:
-        ins.append(("ask", f'{len(dis)} places where the description and the code disagree; see the end of the page.'))
+        ins.append(("ask", f'{nw(len(dis), "place")} where the description and the code disagree; see the end of the page.'))
     out = [insights_html(ins), picture, '<h3 class="sub">What it is for</h3>' + purpose, out_pieces]
     for head_, aspects in groups:
         items = cut(m, "design", [d for d in m.kind("design section") if (d.get("fields") or {}).get("aspect") in aspects])
@@ -1336,14 +1366,37 @@ def fix_counts(lead, page):
 
 
 def gates_in_order(m):
-    """Gates as the rollout runs them: by phase; within it, those that ran by when they ran, then by step code, then by id."""
+    """Gates as the rollout runs them: a gate after every gate it depends on, following blocked-by through any items;
+    otherwise by phase, then those that ran by when they ran, then by the day each opens, then in filed order. A step
+    code's letter orders nothing, since codes from a rollout or the sources need not share one (field findings, 2026-11-26)."""
     rank = {"expand": 0, "migrate": 1, "single": 1, "contract": 2}
     def key(g):
-        code = g.get("title", "").split(" · ")[0] if " · " in g.get("title", "") else ""
-        mm = re.match(r"([A-Z])(\d+)$", code)
         ran = min((str(e.get("when")) for e in g.get("evidence", []) if isinstance(e, dict) and e.get("outcome") and e.get("when")), default="~")
-        return (rank.get((g.get("fields") or {}).get("phase"), 1), ran, mm.group(1) if mm else "~", int(mm.group(2)) if mm else 99, int(g["id"].split("-")[1]))
-    return sorted(m.kind("gate"), key=key)
+        opens = str((g.get("fields") or {}).get("opens on") or "")
+        return (rank.get((g.get("fields") or {}).get("phase"), 1), ran, opens if opens[:1].isdigit() else "~", int(g["id"].split("-")[1]))
+    base = sorted(m.kind("gate"), key=key)
+    ids_ = {g["id"] for g in base}
+
+    def before(g):  # the gates g waits on, directly or through what it is blocked by
+        seen, st, out = set(), list(m.out(g, "blocked-by")), set()
+        while st:
+            x = st.pop()
+            if x in seen or x not in m.by:
+                continue
+            seen.add(x)
+            if x in ids_:
+                out.add(x)
+            else:
+                st.extend(m.out(m.by[x], "blocked-by"))
+        return out - {g["id"]}
+    pre = {g["id"]: before(g) for g in base}
+    done, order = set(), []
+    while len(order) < len(base):
+        g = next((g for g in base if g["id"] not in done and pre[g["id"]] <= done), None)
+        g = g or next(g for g in base if g["id"] not in done)  # a cycle: keep the base order
+        order.append(g)
+        done.add(g["id"])
+    return order
 
 
 def dur(v):
@@ -1365,7 +1418,8 @@ def fmt_day(d):
 
 def status_lead(m):
     units = m.kind("unit")
-    merged = [u for u in units if (u.get("fields") or {}).get("ships in")]
+    merged = [u for u in units if is_merged(u)]
+    built = [u for u in units if unit_stage(u) == "built"]
     gates = gates_in_order(m)
     ran = lambda g: any(isinstance(e, dict) and e.get("outcome") for e in g.get("evidence", []))
     nxt = next((g for g in gates if not ran(g)), None)
@@ -1373,9 +1427,10 @@ def status_lead(m):
     t1 = [i for i in waiting if (i.get("fields") or {}).get("tier") == "1"]
     nodec = [i for i in t1 if not (i.get("fields") or {}).get("decider")]
     # A set with no units yet, such as one whose round hasn't decomposed, says so rather than "0 of 0" (field findings, 2026-11-25).
-    s = f"{len(merged)} of {len(units)} pieces of work are merged." if units else "No work is planned in pieces yet."
+    s = (f"{len(merged)} of {nw(len(units), 'piece')} of work {ag(len(merged), 'is', 'are')} merged"
+         + (f", and {len(built)} more {ag(len(built), 'is', 'are')} built and waiting to merge." if built else ".")) if units else "No work is planned in pieces yet."
     if nxt:
-        blk = [t for t in m.out(nxt, "blocked-by") if not ((m.by.get(t, {}).get("fields") or {}).get("ships in") or m.by.get(t, {}).get("state") in ("agreed", "recorded"))]
+        blk = [t for t in m.out(nxt, "blocked-by") if not ((m.by.get(t, {}).get("kind") == "unit" and is_merged(m.by[t])) or m.by.get(t, {}).get("state") in ("agreed", "recorded"))]
         t = nxt.get("title", "")
         name = f"{t.split(' · ')[0]}, {t.split(' · ', 1)[1]}" if " · " in t else (f"{nxt['id']}, {t}" if t and t != nxt["id"] else nxt["id"])
         s += f" The next gate is {name}, and it waits on " + (f"{len(blk)} thing{'s' if len(blk) != 1 else ''}." if blk else "nothing.")
@@ -1400,13 +1455,14 @@ def waits_words(m, ids_):
 def status_html(m, links=None):
     links = links or {}
     units = m.kind("unit")
-    merged = [u for u in units if (u.get("fields") or {}).get("ships in")]
+    merged = [u for u in units if is_merged(u)]
+    built = [u for u in units if unit_stage(u) == "built"]
     reqs = m.kind("requirement")
     waiting = [i for i in m.items if i.get("kind") in ("question", "decision") and i.get("state") in ("open", "lean", "proposed")]
     t1 = [i for i in waiting if (i.get("fields") or {}).get("tier") == "1"]
     gates = gates_in_order(m)
     ran = lambda g: any(isinstance(e, dict) and e.get("outcome") for e in g.get("evidence", []))
-    settled = lambda t: bool((m.by.get(t, {}).get("fields") or {}).get("ships in")) or m.by.get(t, {}).get("state") in ("agreed", "recorded")
+    settled = lambda t: (m.by.get(t, {}).get("kind") == "unit" and is_merged(m.by[t])) or m.by.get(t, {}).get("state") in ("agreed", "recorded")
     nxt = next((g for g in gates if not ran(g)), None)
     code = lambda g: g.get("title", "").split(" · ")[0] if " · " in g.get("title", "") else g["id"]
     name = lambda g: g.get("title", "").split(" · ", 1)[-1]
@@ -1459,9 +1515,10 @@ def status_html(m, links=None):
     met = sum(1 for r in reqs if m.req_status(r) == "met")
     nodec = [i for i in t1 if not (i.get("fields") or {}).get("decider")]
     nb = [t for t in m.out(nxt, "blocked-by") if not settled(t)] if nxt else []
-    tiles = [(f"{len(merged)}/{len(units)}", "pieces of work merged", f"{len(units) - len(merged)} still to build", ""),
+    todo = len(units) - len(merged) - len(built)
+    tiles = [(f"{len(merged)}/{len(units)}", "pieces of work merged", (f"{len(built)} built, waiting to merge · " if built else "") + f"{todo} still to build", ""),
              (f"{met}/{len(reqs)}", "requirements met", "built and verified", ""),
-             (str(len(t1)), "tier-1 questions waiting", f"{len(nodec)} with nobody named" if nodec else "each has a decider", "warn" if nodec else ""),
+             (str(len(t1)), ag(len(t1), "tier-1 question waiting", "tier-1 questions waiting"), f"{len(nodec)} with nobody named" if nodec else "each has a decider", "warn" if nodec else ""),
              (code(nxt) if nxt else "none", "next gate", (name(nxt) + " · " + waits_words(m, nb)) if nxt else "", "")]
     out.append('<div class="tiles">' + "".join(f'<div class="tile {w}"><b>{html.escape(v)}</b><span>{html.escape(l)}</span><em>{inline(n)}</em></div>' for v, l, n, w in tiles) + '</div>')
 
@@ -1502,21 +1559,20 @@ def status_html(m, links=None):
     crit = set(map_data(m)["crit"])
     preds = {u["id"]: m.out(u, "blocked-by", "unit") for u in units}
     done_ids = {u["id"] for u in merged}
+    built_ids = {u["id"] for u in built}
     can_ = set(map_data(m)["can"])
-    ready = [u for u in units if u["id"] not in done_ids and u["id"] in can_]
-    later = sorted([u for u in units if u["id"] not in done_ids and u not in ready], key=lambda u: (u["id"] not in crit, (u.get("fields") or {}).get("order") or 0))
+    ready = [u for u in units if u["id"] not in done_ids | built_ids and u["id"] in can_]
+    later = sorted([u for u in units if u["id"] not in done_ids | built_ids and u not in ready], key=lambda u: (u["id"] not in crit, (u.get("fields") or {}).get("order") or 0))
 
     def when_merged(u):
-        pr = str((u.get("fields") or {}).get("ships in") or "").lstrip("#")
-        for e in u.get("evidence", []):
-            if isinstance(e, dict) and pr and pr in str(e.get("link", "")) and e.get("when"):
-                return e["when"]
-        return ""
+        return str(merged_on(u) or "")
 
     def row(u, kind):
         f = u.get("fields") or {}
         if kind == "merged":
             right = html.escape(f.get("ships in", "")) + (" · " + html.escape(when_merged(u)) if when_merged(u) else "")
+        elif kind == "built":
+            right = "built, waiting to merge" + (f' in {html.escape(f["ships in"])}' if f.get("ships in") else "")
         elif kind == "later":
             waits_ = [p for p in preds[u["id"]] if p not in done_ids] + [x for x in m.out(u, "blocked-by") if m.by.get(x, {}).get("kind") != "unit" and m.by.get(x, {}).get("state") not in ("agreed", "recorded")]
             right = "waits on " + " ".join(f'<span class="id">{p}</span>' for p in dict.fromkeys(waits_))
@@ -1525,10 +1581,10 @@ def status_html(m, links=None):
         return (f'<li class="w {kind}"><i></i><span class="id">{u["id"]}</span><span class="wt">{inline(u.get("title", ""))}'
                 + (' <span class="chip c-open">critical path</span>' if u["id"] in crit and kind != "merged" else "")
                 + f'</span><span class="wr">{right}</span></li>')
-    open_rows = "".join(row(u, "ready") for u in ready) + "".join(row(u, "later") for u in later)
+    open_rows = "".join(row(u, "built") for u in built) + "".join(row(u, "ready") for u in ready) + "".join(row(u, "later") for u in later)
     merged_rows = "".join(row(u, "merged") for u in merged)
     out.append('<h3 class="sub">The work</h3>'
-               f'<p class="caption">{len(ready)} can start now · {len(later)} waiting, critical path first · {len(merged)} merged</p>'
+               f'<p class="caption">' + (f'{len(built)} built, waiting to merge · ' if built else "") + f'{len(ready)} can start now · {len(later)} waiting, critical path first · {len(merged)} merged</p>'
                f'<ul class="wlist">{open_rows or "<li class=muted>nothing open</li>"}</ul>'
                + (f'<details class="wmerged"><summary>{len(merged)} merged: '
                   + ", ".join(html.escape((u.get("fields") or {}).get("ships in", u["id"])) for u in merged)
@@ -1590,13 +1646,13 @@ def raid_html(m):
         rows.append(("bottleneck", f'The biggest risk is {top["id"]}: {inline(top.get("title", ""))} ({f_(top).get("probability", "?")} probability, {f_(top).get("impact", "?")} impact).'))
         nore = [r["id"] for r in risks if not f_(r).get("response")]
         if nore:
-            rows.append(("ask", f'{len(nore)} of {len(risks)} risks have no response yet: {" ".join(nore)}.'))
+            rows.append(("ask", f'{len(nore)} of {nw(len(risks), "risk")} {ag(len(nore), "has", "have")} no response yet: {" ".join(nore)}.'))
     opend = [d for d in deps if f_(d).get("status") == "open"]
     if opend:
         rows.append(("ask", f'{len(opend)} outside dependencies are not in place; the nearest is needed by {html.escape(str(f_(opend[0]).get("need by") or "a day not set"))}: {inline(opend[0].get("title", ""))}.'))
     unv = [a for a in asms if f_(a).get("status") == "open"]
     if unv:
-        rows.append(("next", f'{len(unv)} assumptions are still to be checked; each names the gate it must hold by.'))
+        rows.append(("next", f'{nw(len(unv), "assumption")} {ag(len(unv), "is", "are")} still to be checked; each names the gate it must hold by.'))
     out = [insights_html(rows)]
     gates = gates_in_order(m)
     if gates and (risks or deps):
@@ -1654,13 +1710,13 @@ def threats_html(m):
         rows_.append((t, mits, reqs))
     hidden = [i for i in m.items if i.get("kind") == "threat" and i.get("sensitivity") == "restricted"]
     unan = [e for e in m.kind("element") if f_(e).get("scope") == "not yet analysed"]
-    ins = [("next", f'{len(thr)} threats ranked, {sum(1 for t in thr if f_(t).get("rank") == "high")} of them high before mitigation.')]
+    ins = [("next", f'{nw(len(thr), "threat")} ranked, {sum(1 for t in thr if f_(t).get("rank") == "high")} of them high before mitigation.')]
     if gaps_mit:
-        ins.append(("bottleneck", f'{len(gaps_mit)} threats have no mitigation and are not accepted: {" ".join(gaps_mit)}.'))
+        ins.append(("bottleneck", f'{nw(len(gaps_mit), "threat")} {ag(len(gaps_mit), "has", "have")} no mitigation and {ag(len(gaps_mit), "is", "are")} not accepted: {" ".join(gaps_mit)}.'))
     if gaps_req:
-        ins.append(("ask", f'{len(gaps_req)} threats are mitigated only on paper: no requirement makes sure the mitigation gets built and tested ({" ".join(gaps_req)}).'))
+        ins.append(("ask", f'{nw(len(gaps_req), "threat")} {ag(len(gaps_req), "is", "are")} mitigated only on paper: no requirement makes sure the mitigation gets built and tested ({" ".join(gaps_req)}).'))
     if unan:
-        ins.append(("ask", f'{len(unan)} parts of the system are not analysed yet: {" ".join(e["id"] for e in unan)}.'))
+        ins.append(("ask", f'{nw(len(unan), "part")} of the system {ag(len(unan), "is", "are")} not analysed yet: {" ".join(e["id"] for e in unan)}.'))
     out = [insights_html(ins)]
 
     def arrow(t):
@@ -1885,7 +1941,7 @@ def adrs_html(m):
     owes = [d for d in decs if owes_record(d)]  # any other two-way decision keeps only its register entry
     norec = [d for d in owes if d["id"] not in RECORDED]
     if norec:
-        ins.append(("ask", f'{len(norec)} of the {len(owes)} decisions that earn a record have none written yet: {" ".join(d["id"] for d in norec)}.'))
+        ins.append(("ask", f'{len(norec)} of the {nw(len(owes), "decision")} that {ag(len(owes), "earns", "earn")} a record {ag(len(norec), "has", "have")} none written yet: {" ".join(d["id"] for d in norec)}.'))
     if risky:
         ins.append(("bottleneck", f'{len(risky)} one-way decision{"s are" if len(risky) != 1 else " is"} still only proposed: {" ".join(d["id"] for d in risky)}.'))
     out = [insights_html(ins)]
@@ -1934,7 +1990,7 @@ def faq_computed(m):
         dated = [g for g in gates if str(f_(g).get("opens on") or "")[:1].isdigit()]
         nxt = next((g for g in gates if not any(isinstance(e, dict) and e.get("outcome") for e in g.get("evidence", []))), None)
         waits = m.out(nxt, "blocked-by") if nxt else []
-        open_w = [t for t in waits if m.by.get(t, {}).get("state") not in ("agreed", "recorded") and not (m.by.get(t, {}).get("kind") == "unit" and f_(m.by[t]).get("ships in"))]
+        open_w = [t for t in waits if m.by.get(t, {}).get("state") not in ("agreed", "recorded") and not (m.by.get(t, {}).get("kind") == "unit" and is_merged(m.by[t]))]
         when = (", ".join(f'{html.escape(nice(g["id"]))} on {html.escape(str(f_(g)["opens on"]))}' for g in dated) + "." if dated
                 else "No gate has a day yet.")
         qa.append(("When does it happen?",
@@ -1959,7 +2015,7 @@ def faq_computed(m):
     ifcs, brk = m.kind("interface"), m.kind("breaking change")
     if ifcs or brk:
         ext = [i for i in ifcs if f_(i).get("scope") == "external"]
-        body = (f'<p>{len(ifcs)} interfaces change, {len(ext)} of them seen from outside the service'
+        body = (f'<p>{nw(len(ifcs), "interface")} {ag(len(ifcs), "changes", "change")}, {len(ext)} of them seen from outside the service'
                 + (f', and {len(brk)} change breaks a caller' if brk else ', and none is filed as breaking a caller') + '.</p><ul class="prose">'
                 + "".join(f'<li>{inline(i.get("title", ""))} <span class="muted small">· {html.escape(f_(i).get("change", ""))}, {html.escape(f_(i).get("scope", ""))}</span></li>' for i in ifcs)
                 + "".join(f'<li class="warn">{inline(b.get("title", ""))} <span class="muted small">· breaks {inline(f_(b).get("who", "callers not named"))}</span></li>' for b in brk) + '</ul>')
@@ -1978,7 +2034,7 @@ def faq_computed(m):
     if open_q:
         top = sorted(open_q, key=lambda q: -len(m.into(q["id"], "blocked-by")))[:3]
         qa.append(("What is still undecided?",
-                   f'<p>{len(open_q)} questions are open. The ones the most work waits on:</p><ul class="prose">'
+                   f'<p>{nw(len(open_q), "question")} {ag(len(open_q), "is", "are")} open. The ones the most work waits on:</p><ul class="prose">'
                    + "".join(f'<li>{inline(q.get("title", ""))} <span class="muted small">· {html.escape(q["id"])}, {"decided by " + html.escape(str((q.get("fields") or {}).get("decider"))) if (q.get("fields") or {}).get("decider") else "nobody named to decide"}</span></li>' for q in top)
                    + '</ul>' + see("register", "Every open question")))
     return "".join(f'<details class="req qa"><summary><i class="st"></i><span class="id">ask</span><span class="shall">{html.escape(q)}</span><span></span></summary>'
@@ -2042,7 +2098,7 @@ def glossary_html(m):
     ours = [t for t in terms if f_(t).get("origin") not in ("vendor", "both")]
     theirs = [t for t in terms if f_(t).get("origin") in ("vendor", "both")]
     unused = [t for t in terms if not used(t)]
-    ins = [("next", f'{len(terms)} terms: {len(ours)} of ours, {len(theirs)} the vendor\'s or shared with it.')]
+    ins = [("next", f'{nw(len(terms), "term")}: {len(ours)} of ours, {len(theirs)} the vendor\'s or shared with it.')]
     if avoid:
         ins.append(("ask", f'{len(avoid)} have words to avoid, because those mean something else here: ' + ", ".join(inline(t.get("title", "")) for t in avoid) + '.'))
     if unused:
@@ -2238,7 +2294,7 @@ def _instrument_html(name, m, opts=None):
         nowork = [r["id"] for r in d["reqs"] if not any(l[1] == r["id"] for l in d["links"])]
         ins = [("next", f'{n["met"]} of {len(d["reqs"])} requirements are met; {n["partly"]} partly; {n["not yet"]} not yet.')]
         if nowork:
-            ins.append(("ask", f'{len(nowork)} requirements have no work planned to carry them: {" ".join(nowork[:8])}{"…" if len(nowork) > 8 else ""}.'))
+            ins.append(("ask", f'{nw(len(nowork), "requirement")} {ag(len(nowork), "has", "have")} no work planned to carry them: {" ".join(nowork[:8])}{"…" if len(nowork) > 8 else ""}.'))
         return insights_html(ins) + (f'<div class="legend"><span><i class="st st-met"></i> met: built and verified</span><span><i class="st st-partly"></i> partly</span>'
                 f'<span><i class="st st-notyet"></i> not yet</span><span class="muted">{n["met"]} met · {n["partly"]} partly · {n["not yet"]} not yet</span></div>'
                 f'<div class="trace"><div class="trace-graph" id="trace-graph" tabindex="0"></div><aside class="panel" id="trace-panel">'
@@ -2368,11 +2424,105 @@ def sources_key(srcs):
     return '<details class="codes sources"><summary>Sources</summary><dl>' + "".join(rows) + '</dl></details>'
 
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+AS_OF = [None]  # the snapshot's as-of day, read from the main page's badge; the day ages on the site count to
+
+
+def as_of_day(text):
+    """The day an as-of badge names, written ISO or as "20 Nov 2026"; None when it names none."""
+    import datetime
+    t = str(text or "")
+    mm = re.search(r"(\d{4})-(\d{2})-(\d{2})", t)
+    if mm:
+        return _day(mm.group(0))
+    mm = re.search(r"\b(\d{1,2}) (" + "|".join(MONTHS) + r")[a-z]* (\d{4})\b", t)
+    return datetime.date(int(mm.group(3)), MONTHS.index(mm.group(2)) + 1, int(mm.group(1))) if mm else None
+
+
+def set_facts(page):
+    """The set's facts for the rail, from the page's badge and its as-of line: the as-of day, then each tag the line
+    carries (version, visibility), then owner, approver and the commit the code was read at as labelled rows."""
+    badge, meta = page.get("badge") or "", page.get("meta") or ""
+    if not badge and not meta:
+        return ""
+    rows, tags = [], []
+    for part in (x.strip() for x in str(meta).split(" · ")):
+        mm = re.match(r"^(owner|approver|code read at) (.+)$", part)
+        if mm:
+            label = {"owner": "Owner", "approver": "Approver", "code read at": "Code"}[mm.group(1)]
+            rows.append((label, f"<code>{html.escape(mm.group(2))}</code>" if label == "Code" else inline(mm.group(2))))
+        elif part:
+            tags.append(inline(part))
+    return ('<div class="cx-set" role="group" aria-label="About this set">'
+            + (f'<p class="cx-asof"><b>{html.escape(badge)}</b></p>' if badge else "")
+            + (f'<p class="cx-tags">{" · ".join(tags)}</p>' if tags else "")
+            + ("<dl>" + "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in rows) + "</dl>" if rows else "") + "</div>")
+
+
+def card_tone(state):
+    """A card's state as the site script tones it, so the rail and the cards agree."""
+    s = str(state or "")
+    return ("c-holds" if re.search(r"agreed|recorded|holds|met|done|merged|closed|mitigated", s) else "c-open" if re.search(r"open|fails|blocked|late", s)
+            else "c-unsettled" if re.search(r"lean|proposed|draft|planned", s) else "c-unchecked")
+
+
+def card_settled(c):
+    return bool(re.search(r"superseded|withdrawn", c[3]))
+
+
+def card_waiting(c):
+    return c[1] in ("Question", "Decision") and bool(re.search(r"open|lean|proposed", c[3]))
+
+
+def card_num(c):
+    try:
+        return int(str(c[0]).split("-")[1])
+    except (IndexError, ValueError):
+        return 0
+
+
+TAB_STATE = {}  # tab path -> (text, tone class, what it counts), computed once a run from the cards
+
+
+def tab_state(pages, path):
+    """A rail tab's state, from the cards that live on it, unsettled ones only: the questions and decisions waiting on an
+    answer; else the RAID items not yet settled; else requirements met of all; else the next gate that hasn't held."""
+    if "_done" not in TAB_STATE:
+        TAB_STATE["_done"] = True
+        d = reading_cards(pages[0], pages)
+        for k, (label, tpath) in enumerate(d["tabs"]):
+            here = [c for c in d["cards"] if c[9] == k and not card_settled(c)]
+            w = [c for c in here if card_waiting(c)]
+            raid = [c for c in here if re.search(r"Risk|Assumption|Issue|Dependency", c[1]) and card_tone(c[3]) != "c-holds"]
+            reqs = [c for c in here if c[1] == "Requirement"]
+            gates = sorted((c for c in here if c[1] == "Gate"), key=card_num)
+            st = None
+            if w:
+                st = (str(len(w)), "c-open" if all(card_tone(c[3]) == "c-open" for c in w) else "c-unsettled", f"{len(w)} waiting for an answer")
+            elif raid and not gates:
+                st = (str(len(raid)), "c-unchecked", f"{len(raid)} not yet settled")
+            elif reqs:
+                met = sum(1 for c in reqs if card_tone(c[3]) == "c-holds")
+                st = (f"{met}/{len(reqs)}", "", f"{met} of {len(reqs)} requirements met")
+            elif gates:
+                nx = next((c for c in gates if card_tone(c[3]) != "c-holds"), None)
+                if nx:
+                    st = (f"<code>{html.escape(nice(nx[0]))}</code>", "", f"next gate: {nx[2]}")
+            if st:
+                TAB_STATE[tpath] = st
+    return TAB_STATE.get(path)
+
+
 def bar(site, page, pages, rel):
     def link(p):
-        cur = ' aria-current="page"' if p is page else ""
+        cur = ' aria-current="page"' if p.get("path") == page.get("path") else ""
         full = f' title="{html.escape(p["title"])}"' if p.get("title") and p.get("title") != p.get("label") else ""
-        return f'<a href="{rel(p["path"])}"{cur}{full}>{html.escape(p["label"])}</a>'
+        st = tab_state(pages, p.get("path"))
+        if not st:
+            return f'<a href="{rel(p["path"])}"{cur}{full}>{html.escape(p["label"])}</a>'
+        txt, cls, what = st
+        return (f'<a href="{rel(p["path"])}"{cur}{full} aria-label="{html.escape(p["label"] + ", " + what)}"><span class="cx-l">{html.escape(p["label"])}</span>'
+                f'<span class="cx-n{" " + cls if cls else ""}" title="{html.escape(what)}" aria-hidden="true">{txt}</span></a>')
     home = pages[0]
     groups = []
     if page.get("part") == "records":
@@ -2388,7 +2538,7 @@ def bar(site, page, pages, rel):
                 rounds.append(p)
             else:
                 history.append(p)
-        short = lambda p, words: (f'<a href="{rel(p["path"])}"' + (' aria-current="page"' if p is page else "") + f'>{html.escape(words)}</a>')
+        short = lambda p, words: (f'<a href="{rel(p["path"])}"' + (' aria-current="page"' if p.get("path") == page.get("path") else "") + f'>{html.escape(words)}</a>')
         groups.append(f'<div class="navgroup"><span>&nbsp;</span><nav><a href="{rel(home["path"])}">← The documentation</a></nav></div>')
         for title, xs in (("Rounds", [(p, p["label"].replace("Rounds and working records", "All rounds")) for p in rounds]),
                           ("History", [(p, p["label"]) for p in history]),
@@ -2412,7 +2562,34 @@ def bar(site, page, pages, rel):
     if srcs:
         key = sources_key(srcs) + key
     return (f'<header class="bar"><div class="toprow"><a class="home" href="{rel(home["path"])}"><span class="mark"></span>'
-            f'{html.escape(site.get("home") or site["title"])}</a>{key}</div>{"".join(groups)}</header>')
+            f'{html.escape(site.get("home") or site["title"])}</a>{set_facts(page)}{key}</div>{"".join(groups)}</header>')
+
+
+def note_entries(markup):
+    """A status note as a headline and entries: the first paragraph's bold lead alone as the headline, the rest of that
+    paragraph under it, and each later paragraph that opens with a bold lead folded under that lead, together after the
+    first paragraph; anything else in the note stays where it is."""
+    paras = list(re.finditer(r"<p>(<b>.*?</b>)(.*?)</p>", markup, re.S))
+    if not paras or not markup.startswith(paras[0].group(0)):
+        return markup
+    first, later = paras[0], paras[1:]
+    rest = re.sub(r"^\s+", "", first.group(2))
+    head = f'<p class="cx-head">{first.group(1)}</p>' + (f'<p class="cx-rest">{rest}</p>' if rest.strip() else "")
+    if not later:
+        return head + markup[first.end():]
+    def fold(mm):
+        body = re.sub(r"^[\s,.;:]+", lambda x: x.group(0).strip() + " " if re.search(r"[,;:]", x.group(0)) else "", mm.group(2))
+        return f'<details class="cx-entry"><summary>{mm.group(1)}</summary><p>{body}</p></details>'
+    wrap = (f'<p class="cx-entries-h">Also in this note <span>{len(later)}</span></p><div class="cx-entries">'
+            + "".join(fold(mm) for mm in later) + "</div>")
+    out, at = [head], first.end()
+    for k, mm in enumerate(later):
+        out.append(markup[at:mm.start()])
+        if k == 0:
+            out.append(wrap)
+        at = mm.end()
+    out.append(markup[at:])
+    return "".join(out)
 
 
 def page_html(site, page, pages, views, opts):
@@ -2426,17 +2603,21 @@ def page_html(site, page, pages, views, opts):
 
     secs = page.get("sections", [])
     chips = "".join(f'<a href="#{slug(s["heading"])}">{html.escape(s.get("short") or s["heading"])}</a>' for s in secs if s.get("heading")) if len(secs) > 2 else ""
-    badge = f'<span class="badge">{html.escape(page["badge"])}</span>' if page.get("badge") else ""
-    meta = f'<div class="meta">{badge}<span>{inline(page.get("meta", ""))}</span></div>' if badge or page.get("meta") else ""
+    # the badge and as-of line are the set's facts, shown in the rail (bar); the page's tools sit in an aside after the head,
+    # a sticky column on wide screens and a toolbar line below it; the site script adds the reader lens and the brief there
     hero = (f'<section class="hero"><span class="eyebrow">{html.escape(page.get("kicker", ""))}</span>'
-            f'<h1>{inline(page["headline"])}</h1>{meta}'
+            f'<h1>{inline(page["headline"])}</h1>'
             + (f'<p class="lead">{inline(status_lead(MODEL[0]) if page["lead"] == {"auto": "status"} else fix_counts(page["lead"], page))}</p>' if page.get("lead") else "")
-            + (f'<div class="onpage"><span>On this page</span>{chips}</div>' if chips else "") + "</section>")
+            + "</section>")
+    side = ('<aside class="cx-side" aria-label="Page tools"><div class="cx-side-in">'
+            + (f'<div class="cx-group cx-onpage" data-order="1"><div class="onpage"><span class="cx-label">On this page</span>{chips}</div></div>' if chips else "")
+            + '</div></aside>')
+    hero += side
     def sec_html(k, s):
         sid = slug(s.get("heading") or "s" + str(k))
         if s.get("design") == "note":
             return (f'<section class="tabnote" id="{sid}"><h2>{inline(s["heading"])}</h2>'
-                    + "".join(block_html(b, views, opts) for b in s.get("blocks", [])) + '</section>')
+                    + note_entries("".join(block_html(b, views, opts) for b in s.get("blocks", []))) + '</section>')
         return (f'<section id="{sid}"' + (' data-unplaced="1"' if s.get("unplaced") else "") + '>' + (f'<h2>{inline(s["heading"])}</h2>' if s.get("heading") else "")
                 + "".join(block_html(b, views, opts) for b in s.get("blocks", [])) + "</section>")
     body = "".join(sec_html(k, s) for k, s in enumerate(secs))
@@ -2580,7 +2761,7 @@ def split_tabs(pages):
         if label == "ADRs" and MODEL[0]:
             missing = [d["id"] for d in MODEL[0].kind("decision") if d["id"] not in RECORDED and owes_record(d)]
             if missing:
-                filed.insert(0, {"blocks": [{"p": f'{len(missing)} decisions that earn a record have none written yet: ' + ", ".join(missing) + '. Other two-way decisions keep only their register entry.'}]})
+                filed.insert(0, {"blocks": [{"p": f'{nw(len(missing), "decision")} that {ag(len(missing), "earns", "earn")} a record {ag(len(missing), "has", "have")} none written yet: ' + ", ".join(missing) + '. Other two-way decisions keep only their register entry.'}]})
         slug_ = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
         full = f"records/{slug_}-as-filed.html"
         held = [b["p"] for sec in rest if placed(label, sec["heading"], tabs) == "raw" for b in sec.get("blocks", [])
@@ -2764,10 +2945,26 @@ def gate_code(g):
 
 
 def merged_on(u):
-    """The day a piece of work merged: the dated evidence whose link names its review request's number as a whole number."""
+    """The day a piece of work merged: the dated evidence that records its merge ("merged in ..."), or whose link names its
+    review request's number as a whole number."""
     pr = str((u.get("fields") or {}).get("ships in") or "").lstrip("#")
-    hit = lambda link: bool(pr) and re.search(r"(?<!\d)" + re.escape(pr) + r"(?!\d)", str(link or "")) is not None
-    return next((_day(e["when"]) for e in u.get("evidence", []) if isinstance(e, dict) and hit(e.get("link")) and _day(e.get("when"))), None)
+    hit = lambda e: (str(e.get("what") or "").lower().startswith("merged")
+                     or (bool(pr) and re.search(r"(?<!\d)" + re.escape(pr) + r"(?!\d)", str(e.get("link") or "")) is not None))
+    return next((_day(e["when"]) for e in u.get("evidence", []) if isinstance(e, dict) and hit(e) and _day(e.get("when"))), None)
+
+
+def unit_stage(u):
+    """Where a piece of work stands, from its evidence alone: merged once a merge is recorded ("merged in ...", dated or
+    not) or a merge date found; built once its build is recorded ("built: ...") and no merge is; else to build, whatever
+    its ships in, which a cut branch fills before anything is built (field findings, 2026-11-26)."""
+    what = [str(e.get("what") or "").lower() for e in u.get("evidence", []) if isinstance(e, dict)]
+    if merged_on(u) or any(w.startswith("merged") for w in what):
+        return "merged"
+    return "built" if any(w.startswith("built") for w in what) else "todo"
+
+
+def is_merged(u):
+    return unit_stage(u) == "merged"
 
 
 def forecast_data(m):
@@ -2860,21 +3057,25 @@ def rollout_data(m):
                 continue
             ok = val <= tgt if mf.get("direction") == "down" else val >= tgt if mf.get("direction") == "up" else None
             health.append({"id": x, "title": m.by[x].get("title", ""), "value": val, "target": tgt, "ok": ok})
+        # A gate that reads no metric and changes nothing users see, such as an approval, is a decision: once it has run it
+        # has nothing out to be healthy or not (field findings, 2026-11-26).
+        decision = f.get("users see it") == "no" and not m.out(g, "rests-on", "metric")
         stages.append({"gate": g, "ran": bool(outs), "fails": any(e.get("outcome") == "fails" for e in outs), "health": health,
-                       "exposure": f.get("exposure", ""), "decides": f.get("decides", "")})
+                       "exposure": f.get("exposure", ""), "decides": f.get("decides", ""), "decision": decision})
     return stages
 
 
 def mid_rollout(m):
     st = rollout_data(m)
-    return any(s["ran"] for s in st) and not all(s["ran"] for s in st)
+    return any(s["ran"] and not s["decision"] for s in st) and not all(s["ran"] for s in st)
 
 
 def rollout_html(m):
     st = rollout_data(m)
     ran = [s for s in st if s["ran"]]
     nxt = next((s for s in st if not s["ran"]), None)
-    now = ran[-1] if ran else None
+    out_ = [s for s in ran if not s["decision"]]
+    now = out_[-1] if out_ else None
     bad = [h for s in ran for h in s["health"] if h["ok"] is False] + ([{"id": gate_code(s["gate"])} for s in ran if s["fails"]])
     scored = [h for s in ran for h in s["health"] if h["ok"] is not None]
     if now:
@@ -3662,7 +3863,7 @@ def option_scoring_html(m):
     head = (f'{pick} {verb} {d["id"]} on the approach scale' if pick else f'{d["id"]} names no scored option as chosen')
     head += (f"; {len(failed)} option{'s' if len(failed) != 1 else ''} failed a MUST." if failed else ".")
     if len(heads) > 1:
-        head = f'{len(heads)} decisions were weighed on the approach scale; ' + head[0].lower() + head[1:]
+        head = f'{nw(len(heads), "decision")} {ag(len(heads), "was", "were")} weighed on the approach scale; ' + head[0].lower() + head[1:]
     key = ('<div class="legend"><span><i class="kseg rr-open"></i> a failed MUST or a one-way door</span>'
            '<span class="muted">axes in plan\'s priority order, best rung first</span></div>')
     return insights_html([("next", head)]) + "".join(out) + key
@@ -3827,16 +4028,16 @@ def brief_html(m, page, site):
     import datetime
     f_ = lambda i: i.get("fields") or {}
     units = m.kind("unit")
-    merged = [u for u in units if f_(u).get("ships in")]
+    merged = [u for u in units if is_merged(u)]
     waiting = [i for i in m.items if i.get("kind") in ("question", "decision") and i.get("state") in ("open", "lean", "proposed")]
     today = datetime.date.today()
     t1 = [i for i in waiting if f_(i).get("tier") == "1"]  # counted as the status tab's own tile counts them
     late = [i for i in t1 if (due_day(m, i) or today) < today]
     gates = gates_in_order(m)
     nxt = next((g for g in gates if not gate_ran(g)), None)
-    nb = [t for t in m.out(nxt, "blocked-by") if m.by.get(t, {}).get("state") not in ("agreed", "recorded") and not f_(m.by.get(t, {})).get("ships in")] if nxt else []
+    nb = [t for t in m.out(nxt, "blocked-by") if m.by.get(t, {}).get("state") not in ("agreed", "recorded") and not (m.by.get(t, {}).get("kind") == "unit" and is_merged(m.by[t]))] if nxt else []
     nums = [(f"{len(merged)} / {len(units)}", "pieces of work merged", ""),
-            (str(len(t1)), "tier-1 answers waiting" + (f", {len(late)} past due" if late else ""), "late" if late else ""),
+            (str(len(t1)), ag(len(t1), "tier-1 answer waiting", "tier-1 answers waiting") + (f", {len(late)} past due" if late else ""), "late" if late else ""),
             (gate_code(nxt) if nxt else "none", f"next gate, waiting on {len(nb)}" if nxt else "every gate has run", "")]
     far = datetime.date.max
     asks = sorted([i for i in waiting if i.get("sensitivity") != "restricted"], key=lambda i: (f_(i).get("tier") or "9", due_day(m, i) or far, id_order(i["id"])))[:5]
@@ -3918,12 +4119,12 @@ def lens_panels(m):
     recent = sorted(((dd, x) for x, dd in latest.items()), key=lambda t: (t[0], id_order(t[1])), reverse=True)[:3]
     if recent:
         blocks.append(("Decided lately", [lens_card("agreed", "c-holds", x, fmt_day(dd), m.by[x].get("title", "")) for dd, x in recent]))
-    panels["decider"] = (f'{len(waiting)} answers wait on {len([p_ for p_ in people if p_ != "nobody named"])} deciders' + (f', {len(late)} past due' if late else ""),
+    panels["decider"] = (f'{nw(len(waiting), "answer")} {ag(len(waiting), "waits", "wait")} on {nw(len([p_ for p_ in people if p_ != "nobody named"]), "decider")}' + (f', {len(late)} past due' if late else ""),
                          f'Each card says what its answer unlocks. {len(people.get("nobody named", []))} have nobody named to decide.' if people.get("nobody named") else "Each card says what its answer unlocks.",
                          blocks, "the work, the risks, review requests and the design")
 
     # Engineer: what can be built now, what is blocked and on what, and the risks that reach the work.
-    open_units = [u for u in units if not f_(u).get("ships in")]
+    open_units = [u for u in units if unit_stage(u) == "todo"]
     ready = [u for u in open_units if u["id"] not in node or node[u["id"]]["can"]]  # a piece with no waits can start
     blocked = [u for u in open_units if u not in ready]
     lvl = {"high": 3, "medium": 2, "low": 1}
@@ -3937,20 +4138,23 @@ def lens_panels(m):
         blocks.append(("Blocked, and on what", [lens_card("waiting", "c-unsettled", u["id"], "after " + " ".join(waits(u)[:3]) if waits(u) else "after an earlier gate", u.get("title", "")) for u in blocked[:4]]))
     if risks:
         blocks.append(("Risks to watch", [lens_card(f'{f_(r).get("probability") or "?"} · {f_(r).get("impact") or "?"}', "c-open", r["id"], f_(r).get("response") or "no response yet", r.get("title", "")) for r in risks[:3]]))
-    panels["engineer"] = (f'{len(ready)} pieces can start now; {len(blocked)} wait on something', "Each blocked piece names what it waits on.",
+    panels["engineer"] = (f'{nw(len(ready), "piece")} can start now; {len(blocked)} {ag(len(blocked), "waits", "wait")} on something', "Each blocked piece names what it waits on.",
                           blocks, "decisions already made, deciders, the glossary and the gates")
 
-    # Reviewer: the work merged, newest first, and the requirements built but not yet verified. Merged is what the status
-    # tab counts as merged: work whose review request is named.
-    merged = sorted([u for u in units if f_(u).get("ships in")], key=lambda u: (merged_on(u) or datetime.date.min, id_order(u["id"])), reverse=True)
+    # Reviewer: the work built and waiting to merge, the work merged, newest first, and the requirements built but not yet
+    # verified. Merged and built are what the status tab counts: unit_stage.
+    merged = sorted([u for u in units if is_merged(u)], key=lambda u: (merged_on(u) or datetime.date.min, id_order(u["id"])), reverse=True)
+    inrev = sorted([u for u in units if unit_stage(u) == "built"], key=lambda u: (f_(u).get("order") or 0, id_order(u["id"])))
     partly = [r for r in m.kind("requirement") if m.req_status(r) == "partly" and shown(r)]
     blocks = []
+    if inrev:
+        blocks.append(("Built, waiting to merge", [lens_card(str(f_(u).get("ships in") or "no request yet"), "c-unsettled", u["id"], "serves " + " ".join(m.out(u, "serves")[:4]) if m.out(u, "serves") else "", u.get("title", "")) for u in inrev[:6]]))
     if merged:
         blocks.append(("Merged, newest first", [lens_card(str(f_(u)["ships in"]), "c-holds", u["id"], " · ".join(x for x in (fmt_day(merged_on(u)) if merged_on(u) else "", "serves " + " ".join(m.out(u, "serves")[:4]) if m.out(u, "serves") else "") if x), u.get("title", "")) for u in merged[:6]]))
     if partly:
         blocks.append(("Built, not yet verified", [lens_card("partly met", "c-unsettled", r["id"], "", r.get("title", "")) for r in partly[:4]]))
-    panels["reviewer"] = ((f'{len(merged)} of {len(units)} pieces are merged' if units else "No work is planned in pieces yet") + (f'; {len(partly)} requirement{"s are" if len(partly) != 1 else " is"} built but not yet verified' if partly else ""),
-                          "Each merged piece names what it serves, so a review can start from the requirement.", blocks,
+    panels["reviewer"] = ((f'{len(merged)} of {nw(len(units), "piece")} {ag(len(merged), "is", "are")} merged' + (f', {len(inrev)} built and waiting to merge' if inrev else "") if units else "No work is planned in pieces yet") + (f'; {len(partly)} requirement{"s are" if len(partly) != 1 else " is"} built but not yet verified' if partly else ""),
+                          "Each built or merged piece names what it serves, so a review can start from the requirement.", blocks,
                           "gates, deciders and forecasts")
 
     # Newcomer: what this is, the decisions everything rests on, the words it uses, and whom to ask.
@@ -3980,6 +4184,49 @@ def lens_panels(m):
     return "".join(out)
 
 
+def waiting_on(page, pages):
+    """The status tab's "Waiting on" strip, after the head: per person, the next gate that hasn't held when it is theirs,
+    then every question and decision waiting on their answer (open, leaning or proposed) with its decide-by, each linking
+    its card on the tab it lives on. People holding the gate come first, then by how much waits on them."""
+    d = reading_cards(page, pages)
+    cards, tabs = d["cards"], d["tabs"]
+    href = lambda c: f"{tabs[c[9]][1]}#{c[0]}" if 0 <= c[9] < len(tabs) else None
+    waiting = sorted((c for c in cards if card_waiting(c)), key=lambda c: c[0])
+    gate = min((c for c in cards if c[1] == "Gate" and not card_settled(c) and card_tone(c[3]) != "c-holds"), key=card_num, default=None)
+    by, order = {}, []
+    def slot(name):
+        if name not in by:
+            by[name] = {"gate": None, "items": []}
+            order.append(name)
+        return by[name]
+    for c in waiting:
+        slot(c[4] or "No decider yet")["items"].append(c)
+    if gate:
+        slot(gate[4] or "No owner named")["gate"] = gate
+    if not order:
+        return ""
+    order.sort(key=lambda n: (-(1 if by[n]["gate"] else 0), -len(by[n]["items"])))
+    reg = next((t[1] for t in tabs if any(c[9] == tabs.index(t) and card_waiting(c) for c in cards)), None)
+    def row(c, kind, by_, cls=""):
+        inner = (f'<span class="cx-kind">{kind}</span><span class="cx-id">{html.escape(c[0])}</span><span class="cx-t">{html.escape(c[2])}</span>'
+                 + (f'<span class="cx-by">{html.escape(by_)}</span>' if by_ else ""))
+        h = href(c)
+        return f'<li{cls}>' + (f'<a href="{html.escape(h)}">{inner}</a>' if h else f'<span class="cx-row">{inner}</span>') + "</li>"
+    people = []
+    for name in order:
+        s_, keep = by[name], (3 if by[name]["gate"] else 4)
+        li = row(s_["gate"], "Gate", (s_["gate"][6] or "").split(".")[0], ' class="cx-gate"') if s_["gate"] else ""
+        li += "".join(row(c, "Answer" if c[1] == "Question" else "Decide", f"by {c[5]}" if c[5] else "") for c in s_["items"][:keep])
+        more = len(s_["items"]) - keep
+        people.append(f'<article class="cx-person"><header><b>{html.escape(name)}</b><span class="cx-cnt">{len(s_["items"]) + (1 if s_["gate"] else 0)}</span></header>'
+                      f'<ul>{li}</ul>' + (f'<a class="cx-more" href="{html.escape(reg)}">{more} more in {html.escape(next(t[0] for t in tabs if t[1] == reg))}</a>' if more > 0 and reg else "")
+                      + "</article>")
+    n = len(waiting)
+    return (f'<section class="cx-wait" aria-labelledby="cx-wait-h"><div class="cx-wait-h"><h2 id="cx-wait-h">Waiting on</h2><p>' + ("The next gate and " if gate else "")
+            + f'{n} answer{"" if n == 1 else "s"} wait on {len(order)} {"person" if len(order) == 1 else "people"}.</p></div>'
+            + f'<div class="cx-people">{"".join(people)}</div></section>')
+
+
 _page_before_reading = page_html
 
 
@@ -3990,8 +4237,11 @@ def page_html(site, page, pages, views, opts):
         out = out.replace("</main>", link_refs(name_ids(brief_html(MODEL[0], page, site))) + "</main>", 1)
         h = out.find('<section class="hero">')
         e = out.find("</section>", h) + len("</section>") if h >= 0 else -1
+        if e > 0 and out.startswith('<aside class="cx-side"', e):
+            e = out.find("</aside>", e) + len("</aside>")
         if e > 0:
-            out = out[:e] + link_refs(name_ids(lens_panels(MODEL[0]))) + out[e:]
+            # the waiting strip's codes stay as written: each row is already a link, so it takes no item names inside it
+            out = out[:e] + waiting_on(page, pages) + link_refs(name_ids(lens_panels(MODEL[0]))) + out[e:]
     tag = f'<script type="application/json" id="praxis-cards">{safe_json(reading_cards(page, pages))}</script>'
     return out.replace("</body></html>", tag + "</body></html>") if out.endswith("</body></html>") else out + tag
 # --- end reading: ws1 ---
@@ -4224,6 +4474,7 @@ def main(argv):
     RECORDED.update(re.match(r"(DEC-\d+)", sec["heading"]).group(1) for p in pages for sec in p.get("sections", [])
                     if re.match(r"DEC-\d+", sec.get("heading") or ""))
     pages = split_tabs(pages)
+    AS_OF[0] = as_of_day(pages[0].get("badge")) or as_of_day(pages[0].get("meta"))
     out = argv[3]
     written = []
     for p in pages:

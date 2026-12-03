@@ -150,7 +150,7 @@ document.addEventListener("click", function (e) { document.querySelectorAll("det
         "<h4>Served by</h4><p>" + chips(rel("UNIT")) + "</p><h4>Opens gates</h4><p>" + chips(rel("GATE")) + "</p>" +
         (n.waits.length ? "<h4>Waits on</h4><p>" + n.waits.map(function (w) { return '<span class="id">' + w + "</span>"; }).join(" ") + "</p>" : "");
     } else if (k === "UNIT") {
-      h = '<p class="pk"><span class="id" title="' + n.id + '">' + NAME(n.id) + "</span> " + (n.merged ? '<span class="chip c-holds">merged · ' + esc(n.label) + "</span>" : '<span class="chip c-unchecked">no request yet</span>') + "</p><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p><h4>Serves</h4><p>" + chips(rel("REQ")) + "</p><h4>Gates it opens</h4><p>" + chips(rel("GATE")) + "</p>";
+      h = '<p class="pk"><span class="id" title="' + n.id + '">' + NAME(n.id) + "</span> " + (n.merged ? '<span class="chip c-holds">merged · ' + esc(n.label) + "</span>" : n.built ? '<span class="chip c-unsettled">built, waiting to merge' + (n.label !== n.id ? " · " + esc(n.label) : "") + "</span>" : '<span class="chip c-unchecked">no request yet</span>') + "</p><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p><h4>Serves</h4><p>" + chips(rel("REQ")) + "</p><h4>Gates it opens</h4><p>" + chips(rel("GATE")) + "</p>";
     } else {
       h = '<p class="pk"><span class="id" title="' + n.id + '">' + NAME(n.id) + "</span> " + (n.oneway ? '<span class="chip c-open">one-way</span> ' : "") + (n.ran ? '<span class="chip c-holds">ran</span>' : '<span class="chip c-unchecked">' + esc(n.when || "undated") + "</span>") + "</p><h3>" + esc(n.title) + "</h3><h4>Requirements it exposes</h4><p>" + chips(rel("REQ")) + "</p><h4>Work it waits on</h4><p>" + chips(rel("UNIT")) + "</p>";
     }
@@ -864,14 +864,34 @@ praxisReady(function () {
   });
 });
 
+// The page's tools column, the aside the renderer writes after the head; one group per tool, in a fixed order: on this
+// page, reading as, then the brief. Made after the head when a page has none.
+function praxisSide(cls, order) {
+  var inner = document.querySelector(".cx-side-in"), hero = document.querySelector("main > .hero");
+  if (!inner) {
+    if (!hero) return null;
+    var side = document.createElement("aside");
+    side.className = "cx-side"; side.setAttribute("aria-label", "Page tools");
+    inner = document.createElement("div"); inner.className = "cx-side-in";
+    side.appendChild(inner); hero.parentNode.insertBefore(side, hero.nextSibling);
+  }
+  var g = document.createElement("div");
+  g.className = "cx-group " + cls; g.dataset.order = order;
+  var after = Array.prototype.filter.call(inner.children, function (c) { return +(c.dataset.order || 0) > order; })[0];
+  inner.insertBefore(g, after || null);
+  return g;
+}
+
 // The one-page brief: the status tab offers it, and the print stylesheet shows it alone, in the light palette.
 praxisReady(function () {
-  var brief = document.querySelector(".brief"), hero = document.querySelector(".hero");
-  if (!brief || !hero) return;
+  var brief = document.querySelector(".brief");
+  if (!brief) return;
+  var g = praxisSide("cx-print", 3);
+  if (!g) return;
   var b = document.createElement("button");
-  b.type = "button"; b.className = "sbtn"; b.textContent = "Print the one-page brief";
+  b.type = "button"; b.className = "sbtn cx-printbtn"; b.textContent = "Print the one-page brief";
   b.addEventListener("click", function () { window.print(); });
-  hero.appendChild(b);
+  g.appendChild(b);
 });
 
 // Explain this: ask Claude, on the viewer's own account and only for them, to explain the instrument in view. It shows only
@@ -902,7 +922,7 @@ praxisReady(function () {
     text = (text || "").replace(/\n{3,}/g, "\n\n");
     var C = (window.PRAXIS_CARDS || {}).byId || {}, ids = {}, cards = [];
     (text.match(ID) || []).forEach(function (i) { if (C[i] && !ids[i]) { ids[i] = 1; var c = C[i]; cards.push([c[0], c[1], c[2], c[3], c[4], c[10] || ""].join(" | ")); } });
-    var h1 = document.querySelector(".hero h1"), tab = document.querySelector('.bar nav a[aria-current="page"]');
+    var h1 = document.querySelector(".hero h1"), tab = document.querySelector('.bar nav a[aria-current="page"]'), tab = tab && (tab.querySelector(".cx-l") || tab);
     var head = "Explain one chart on a project's documentation page to the reader looking at it.\n" +
       "Write plain prose, at most 150 words: what the chart shows, what it concludes, and what the reader might do next. " +
       "Cite every item you mention by its id exactly as written (such as Q-4). Use only the data below; where it doesn't say, say that it doesn't. No headings, no lists.\n\n" +
@@ -954,9 +974,10 @@ praxisReady(function () {
   var g = document.createElement("div"), names = [["", "Everyone"]];
   panels.forEach(function (p) { names.push([p.dataset.lens, p.dataset.lens.charAt(0).toUpperCase() + p.dataset.lens.slice(1)]); });
   g.className = "lensrow";
-  g.innerHTML = '<span class="muted">Reading as</span><div class="picker" role="group" aria-label="Reader lens">' +
+  g.innerHTML = '<span class="cx-label">Reading as</span><div class="picker" role="group" aria-label="Reader lens">' +
     names.map(function (n) { return '<button type="button" data-l="' + n[0] + '" aria-pressed="' + (n[0] === "") + '">' + n[1] + "</button>"; }).join("") + "</div>";
-  hero.appendChild(g);
+  var host = praxisSide("cx-lens", 2);
+  (host || hero).appendChild(g);
   function set(name) {
     var on = null;
     panels.forEach(function (p) { p.hidden = p.dataset.lens !== name; if (!p.hidden) on = p; });

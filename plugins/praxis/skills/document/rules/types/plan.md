@@ -24,6 +24,7 @@ The plan step's result. Each choice the plan makes that earns a [decision record
 - Change regime: `baseline`.
 - Agreement: `needed`.
 - Live field: `request state`, text, `vcs: the state of the review request its ships in names, approved, merged, changes requested or awaiting review`.
+- Build: recorded in its evidence as it happens, never as a field, one entry of each per unit: `{"what": "built: <what was built>", "link": <its last commit>, "when": <the day>}` from the result of the step that builds it, once its tests pass, a rebuild moving that entry's link and day to the new build rather than adding one; and `{"what": "merged in <the request>", "link": <the request>, "when": <the day it merged>}` once its request merges, `when` left out when the source gives no day, never dated by the filing. A unit with neither is to build, whatever its `ships in`; one with a build and no merge is built and waiting to merge; one with a merge is merged. (basis: maintainer, 2026-12-02, ratified design)
 
 Shows `ASM` (home: [raid-log](raid-log.md)) for the riskiest assumption. When the RAID log isn't owed, it stands where [type-files](../type-files.md) places a kind whose home isn't owed.
 

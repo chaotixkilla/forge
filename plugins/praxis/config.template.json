@@ -18,7 +18,8 @@
                        "setup": { "kind": "dev-stack | dev-environment | container-build", "definition": [], "context": "", "lockfiles": [],
                                   "target": "", "project": "", "network": "" },
                        "env_files": [], "services": {}, "recipes": {} },
-    "sessions":      { "provider": "claude-code | folder" }
+    "coordination":  { "provider": "projects | session" },
+    "delegate":      { "roles": {}, "pins": [] }
   },
   "output": {
     "brief":     true,

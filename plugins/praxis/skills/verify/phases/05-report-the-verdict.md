@@ -49,6 +49,8 @@ verify's deliverable is the verdict, and it repairs nothing: a run that turns it
 - Getting the verdict **in front of people** is the caller's, through [communicate](../../communicate/SKILL.md) and the act's delivery. verify returns the verdict and routes nothing itself, and deliberately has no flag for it.
 - An **environment fault** goes back to whoever owns that environment, with the repair — or the reason none was attempted — recorded. It is not a code change and does not become develop's work item.
 
+When the run drove scenarios, the report is shaped as a [verification-run](../../document/rules/types/verification-run.md) document, and the act's filing files it as that type.
+
 The report names the hand-off against each specific finding and stops there, in every context. Naming it discharges the obligation; doing the other skill's work in its place does not.
 
 ## Before it goes out, read it as its reader
@@ -57,4 +59,4 @@ Put the finished report through [deliver-at-the-readers-register](../../../craft
 
 ## Output
 
-The verdict, returned to the caller: the headline with its unit set, its environment, and its un-driven set — or, for an empty unit set, `not checked` with its reason in its place; the per-unit results with their scope, or per-requirement results under `--from-spec` with requirements not checked called out and any driven-but-unmapped flow in its own section; a reproduction-bearing finding for every defect, with environment faults, pre-existing defects, and unresolved failures labelled as such; usability findings in their own section; and the named handoff for each finding.
+The verdict, returned to the caller, each unit carrying its aim, how it was driven, the expected and observed effect, its result with the reading behind it, and its captures beside the step each proves, so a filing can lay it out unit by unit with the evidence in place ([verification-run](../../document/rules/types/verification-run.md)): the headline with its unit set, its environment, and its un-driven set — or, for an empty unit set, `not checked` with its reason in its place; the per-unit results with their scope, or per-requirement results under `--from-spec` with requirements not checked called out and any driven-but-unmapped flow in its own section; a reproduction-bearing finding for every defect, with environment faults, pre-existing defects, and unresolved failures labelled as such; usability findings in their own section; and the named handoff for each finding.
