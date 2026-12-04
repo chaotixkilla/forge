@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""praxis PreToolUse hook: require an act.
+"""praxis PreToolUse hook: no file edit or commit before an act's proposal is settled.
 
-In a project set up for praxis, code changes happen inside an act whose proposal is
-settled. When this session runs no act (no readable marker at
-.claude/praxis/acts/<session-id>.json in the repository's main checkout), this denies a file edit inside any checkout of the repository, the main one or a
-worktree wherever it lives, and a git commit, with a message that says how to start one:
-a change with no behavior change and no new interface runs the developing act's
-small-change path (develop, then verify; a one-setting change adds review). When the marker records no answer to the act's
-proposal yet, it denies them with a message that the proposal isn't settled yet. This
-session's answered act unlocks edits in every checkout of the repository; another
-session's marker never unlocks this one. Edits outside every checkout, inside a
-checkout's own .claude/ (a worktree nested under it is a checkout of its own), and inside
-a local documentation directory (the artifacts home's, or a local audience space's) are
-never blocked. On any error, when git doesn't answer in time, and when the event names no
-usable session id, the change goes ahead: a guard that can't read its inputs must not
-stop the user's work.
+In a project set up for praxis, while this session runs an act whose proposal has no
+answer yet (its marker at .claude/praxis/acts/<session-id>.json in the repository's main
+checkout names a task and records no `answered`), this denies a file edit (the edit tools
+only, not a shell command that writes) inside any checkout of the repository, the main one
+or a worktree wherever it lives, and any shell command containing `git commit`, wherever
+it commits, with a message that the proposal isn't settled yet. Once the marker records the
+answer, edits go ahead in every checkout. A session that runs no act, or whose marker
+can't be read as one, is never blocked: a step skill run in such a session changes code
+like any skill, and only an act in flight has a proposal to protect. While the proposal
+is unanswered, every edit to a checkout's files waits, whichever skill makes it. (basis: maintainer,
+2026-12-04, after the bare-model benchmark found a block on every session without an act
+pushed lone steps into the full act at 6-10x the cost, with no gain in quality.) Another
+session's marker never blocks or unlocks this one. Edits outside every checkout, inside a
+checkout's own .claude/, and inside a local documentation directory (the artifacts home's,
+or a local audience space's) are never blocked. Failure posture: on any error, when git
+doesn't answer in time while finding the project, and when the event names no usable
+session id, the change goes ahead, since a guard that can't read its inputs must not stop
+the user's work; when only the worktree listing times out, the main checkout alone counts
+as a checkout.
 """
 import json
 import os
@@ -26,14 +31,6 @@ EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 # git is praxis's declared ambient substrate (see skills/vcs/usage.md), so matching its commit
 # command here is deliberate: accepted on record, maintainer, 2026-10-01.
 COMMIT = re.compile(r"(^|[;&|]\s*|\s)git(\s+-\S+(\s+\S+)?)*\s+commit\b")
-REASON = (
-    "No praxis act is running in this session, so this code change is blocked. Start the work through "
-    "the praxis work skill: it routes the change to its act. A change with no behavior change and no new "
-    "interface runs the developing act's small-change path, develop then verify, with review for a one-setting change. Work on a task whose "
-    "act has just ended, such as a follow-up fix or a hotfix, opens through the work skill too, which "
-    "routes it to that task's next round or a revision of it: open it before the change, and before recruiting an agent to "
-    "make it."
-)
 SESSION = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -89,34 +86,12 @@ def read_marker(path):
     return None
 
 
-def denial(project, session):
-    """The deny message: how to start an act, and what this session and others have on disk."""
-    own = os.path.join(acts_dir(project), session + ".json")
-    marker = read_marker(own)
-    if marker:
-        return (f"This session's act for {str(marker['task']).strip()} has no answer to its proposal recorded, "
-                "so this code change is blocked: no step runs and no code changes until the act's proposal is "
-                "settled (its steps shown, and its one question answered when it has one) and the marker's "
-                "answered records when.")
-    parts = [REASON, f"This session's id is {session}: an act run in it keeps its marker at {own}."]
-    if os.path.exists(own):
-        parts.append("That file exists but can't be read as a marker. Resume its task with work --task=<key> "
-                     "to write it again, or remove it.")
-    try:
-        names = sorted(os.listdir(acts_dir(project)))
-    except OSError:
-        names = []
-    others = []
-    for name in names:
-        if name.endswith(".json") and name != session + ".json":
-            marker = read_marker(os.path.join(acts_dir(project), name))
-            if marker:
-                others.append(str(marker["task"]).strip())
-    if others:
-        keys = ", ".join(sorted(set(others)))
-        parts.append(f"Another session's act is recorded for {keys}. To carry one on here, run "
-                     "work --task=<key>, which offers to take it over.")
-    return " ".join(parts)
+def denial(marker):
+    """The deny message for an act whose proposal has no answer recorded."""
+    return (f"This session's act for {str(marker['task']).strip()} has no answer to its proposal recorded, "
+            "so this code change is blocked. Settle the proposal as the work skill's run-the-act phase says "
+            "(show the act's steps, asking the user only where its list calls for it), then record when in the "
+            "marker's answered. If the user drops the act instead, close it through the work skill.")
 
 
 def is_file_backed(space):
@@ -188,12 +163,12 @@ def main():
     if not os.path.isfile(os.path.join(project, ".claude", "praxis.json")):
         return
     marker = read_marker(os.path.join(acts_dir(project), session + ".json"))
-    if marker and str(marker.get("answered") or "").strip():
+    if not marker or str(marker.get("answered") or "").strip():
         return
     if target and exempt(target, project, event.get("cwd") or start):
         return
     json.dump({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                      "permissionDecisionReason": denial(project, session)}}, sys.stdout)
+                                      "permissionDecisionReason": denial(marker)}}, sys.stdout)
 
 
 if __name__ == "__main__":

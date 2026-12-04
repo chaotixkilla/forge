@@ -23,4 +23,4 @@ Move a dependency to a new version: read what its publisher says changes across 
 - **Majors go one at a time.** A jump across several majors is taken in sequence, each green before the next.
 - **Unknown reach grades high.** A bump that moves a co-importer deploying on its own schedule, with no in-scope way to migrate it, is blocked and reported.
 - **It commits locally and stops.** upgrade never pushes, opens a review request or records anything outside the repository.
-- **In a project set up for praxis, it changes code only inside an act.** Invoked on its own there, its edits are blocked until an act starts; the work skill routes the change to the act that runs it.
+- **Run on its own, it changes code like any skill.** In a project set up for praxis, its edits and commits wait only while this session runs an act whose proposal has no answer yet. A change that needs more than this one step starts with the work skill, which runs it as a step of an act.

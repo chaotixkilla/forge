@@ -35,3 +35,13 @@ The delta between the arms is only meaningful if the arms differ in **exactly on
 ## Record every run attributably
 
 Capture each run's outcome and its full run-and-observe log — what the skill did, where it stalled, what it assumed — and key every one to the triple **(scenario, arm, repeat)**. This addressing is what makes the later phases possible: [03-grade-outcomes](03-grade-outcomes.md) grades each log on its own, and [04-aggregate-and-decide](04-aggregate-and-decide.md) can only line up scenario A's changed-arm distribution against scenario A's baseline-arm distribution if every run says plainly which scenario, which version, and which repeat it was. Preserve the logs intact — do not average, summarize, or collapse them here; aggregation is phase 04's job and needs the individual runs to compute variance. This per-scenario, per-arm pairing is precisely what surfaces the killer case a single dogfood pass and every static critic miss: a change that *fixes* scenario A while silently *breaking* scenario B nets out to "looks fine" in any summary, and only shows itself when A's pair and B's pair are held side by side with their repeats. Losing the attribution loses the regression.
+
+## The executed lanes
+
+Under `--against=bare` or `--against=prior-executed`, none of the dogfood machinery above applies, because these lanes measure outcomes, which only a real session produces. The outcome-arms script executes the arms as headless sessions of the host CLI and provides by construction the reset and the symmetry this phase otherwise enforces (what it holds identical: its header). A performance session whose reply ends on a question while the requested work is unfinished gets the script's fixed go-ahead reply, at most twice, by the same rule in both arms; routing runs get none. (basis: a plugin that asks before acting is used with someone there to answer, so a run with no one measures it stopped at its question; a fixed go-ahead lets it continue on its own proposal without adding direction, and a session still asking after two is graded as it stands.) After checkpoint 2, detached as phase 01 says:
+
+```
+python3 <script> run --plugin-dir <plugin-dir> --cases <corpus> --case '<skill>-*' --out <scratch>/<skill>/full --runs <N> --model <id> --max-cost-usd <this skill's ceiling> --scaffold [--baseline-dir <baseline-dir>] [--exclude <dropped cases>]
+```
+
+A partial result (ceiling reached, interrupted, or stopped on an account or judge failure) still goes through phases 03–05. If the run left no result at all, the reduction says so; report that and stop. Do not re-run on your own: the next run spends the maintainer's usage, so they decide whether it happens.

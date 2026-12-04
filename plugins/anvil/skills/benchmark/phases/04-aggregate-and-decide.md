@@ -25,3 +25,23 @@ Any scenario classified as a regression is the most important output of this pha
 ## Hand the decision to the report
 
 This phase decides; phase 05 renders. Emit a per-scenario record — the scenario, each arm's central band, each arm's spread in band-steps, the delta in band-steps, and the classification (improvement, regression, within-noise, or inconclusive) — plus the one blocking fact the verdict turns on: whether any confirmed regression exists. Order the record so regressions come first, then within-noise and inconclusive, then improvements; the reporting phase presents in that order, and fixing the order here means it cannot be lost downstream. Do not write the final verdict prose or honor `--report` here — that is phase 05's work. This phase's contract is narrower and non-negotiable: every scenario carries a classification backed by its own spread, and no regression is ever folded into an average.
+
+## The executed lanes
+
+Under `--against=bare` or `--against=prior-executed`, the method above applies to each case's 0-to-1 run scores in place of band ranks, the delta being the first arm's median minus the second's: plugin minus bare, or changed minus baseline. The script does the arithmetic, after phase 03's audit; carry its output forward unchanged. A reduction that prints `verdict: held until the audit` goes back to the audit.
+
+```
+python3 <script> reduce <scratch>/<skill>/full
+```
+
+It files a case **inconclusive** on any of these:
+
+- **A run error other than a turn or time cap.** (basis: an infrastructure fault scored as a plugin regression would block a sound change. A crash the plugin causes still shows in the error text the report carries, and diagnosing it is dogfood's tier.) A cap hit is graded as it stands, because running out of room is the skill's own outcome.
+- **Uneven or empty arms, a case that never ran, or a case dropped from the pass.** (basis: a missing run is a missing draw, and the comparison rests on equal draws.)
+- **No fired indicator, or the invoked skill was not loaded in every plugin run.** (basis: such a run measures the bare model twice.) Under `prior-executed`, also a baseline that loaded the skill in some runs but not all.
+- **A wider spread of two thirds of the scale or more.** (basis: the same proportion as the two-of-three band-steps cut above.)
+- **Both medians at 0.** (basis: a case neither arm can score on cannot tell a broken case from a hard job, whereas both at 1 shows the bare model does the job, a finding about the skill.)
+
+A within-noise case with both arms at 1 and no spread is flagged *ceiling*: the second arm already does this job. Under `prior-executed`, a case whose baseline never loaded the skill is filed **new-surface**: graded on the changed arm alone, and kept out of the verdict and the cost ratio (phase 05).
+
+Routing is reported beside the classification, never folded into it: each case's fire rate over its routing runs and the skills those runs called, a case that never fired flagged *does not route*. Under `prior-executed` each version gets its own line, so a description change that loses routing shows as the difference. ([outcome-cases](../rules/outcome-cases.md) holds the reason.)

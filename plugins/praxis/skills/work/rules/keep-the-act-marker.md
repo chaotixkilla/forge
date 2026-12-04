@@ -1,6 +1,6 @@
 # Keep the act marker
 
-While an act runs, a marker file records where it stands: the end-of-turn checks hold the run to it, and the edit guard lets code change only while this session has one whose proposal is answered. Each session keeps its own, so an act left behind by a session that ended never unlocks another session's edits, and two acts running at once never overwrite each other. (basis: maintainer, 2026-10-02)
+While an act runs, a marker file records where it stands: the end-of-turn checks hold the run to it, and the edit guard refuses code changes while this session's marker records no answer to the act's proposal. Each session keeps its own, so an act left behind by a session that ended never blocks another session's edits, and two acts running at once never overwrite each other. (basis: maintainer, 2026-10-02; the guard's scope, maintainer, 2026-12-04)
 
 ## Where it lives
 

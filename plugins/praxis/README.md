@@ -143,13 +143,13 @@ can't:
   be read as a marker, the acts parked to let another task start, and a marker file an older praxis
   left, and trims closed or idle tasks from
   Claude's memory index.
-- **Before a code change**, it blocks file edits and commits inside the project while this session
-  runs no act, or while its act's proposal is unsettled, and says how to start one: a
-  trivial change runs the developing act's small-change path.
-- **After `work` or a step skill runs**, while this session has no act it states the session's id
-  and, after a step, adds a note to offer filing the step's result into a task. When this session's
-  marker exists but can't be read, a notice says so in place of that offer. When a step skill of this
-  session's act runs before the act's proposal is answered, a note says no step runs before it's settled.
+- **Before a code change**, it blocks file edits in any checkout of the project, its worktrees included, and git commits, while this session's
+  act has no answer to its proposal recorded, whichever skill makes the change. A session that runs no
+  act, or whose marker can't be read, is never blocked: a step skill run in it changes code like any skill. Edits to a checkout's own
+  `.claude/` and to local documentation directories are never blocked.
+- **After `work` runs**, while this session has no act it states the session's id, and says so when
+  this session's marker exists but can't be read. When a step skill of this session's act runs before
+  the act's proposal is answered, a note says no step runs before it's settled.
 - **At the end of a turn**, three checks block once: in a running act, a step left without an honest
   outcome (skipped without a reason, passed over while not waiting on its agents, still pending though
   its result waits queued or unfiled, a result word such as "passed" written as its outcome, or

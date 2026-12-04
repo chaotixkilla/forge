@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """praxis PostToolUse hook: outside-act notice.
 
-In a project set up for praxis, when a praxis skill is invoked and this session runs
-no act (it has no readable marker, a JSON object naming its task, at
-.claude/praxis/acts/<session-id>.json in the repository's main checkout), adds a note for the model. After a step skill, the note
-offers to file the step's result into a task, an open one or a new one, so the work
-leaves a record. After work, and after a step, it states this session's id, under
-which an act writes its marker, so the act can write one when session start stated
-none. When the marker file exists but can't be read as one, the note says so instead
-of the offer. When this session's act marker records no answer to the act's proposal
-and the skill is one of its steps, the note says no step runs before it's
-settled. It never blocks; on any error, and when the event names no usable
-session id, it stays silent.
+In a project set up for praxis, when the work skill is invoked and this session runs no
+act (it has no readable marker, a JSON object naming its task, at
+.claude/praxis/acts/<session-id>.json in the repository's main checkout), adds a note for
+the model stating this session's id, under which an act writes its marker, so the act
+can write one when session start stated none. When the marker file exists but can't be
+read as one, the note says so too. A step skill run with no act gets no note: a step on
+its own is a complete run, owing no task and no filing. (basis: maintainer, 2026-12-04,
+after the bare-model benchmark found the filing offer after a lone step ended its replies
+on bookkeeping.) When this session's act marker records no answer to the act's proposal
+and the skill is one of its steps, the note says no step runs before it's settled.
+Failure posture: it never blocks; on any error, when git doesn't answer in time while
+finding the project, and when the event names no usable session id, it stays silent.
 """
 import json
 import os
@@ -20,12 +21,7 @@ import subprocess
 import sys
 
 ROOT = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Skills that aren't steps: the orchestrator, documentation, setup and the ports.
-NOT_STEPS = {"work", "document", "init", "vcs", "ci", "knowledge", "project-mgmt", "communication",
-             "telemetry", "artifacts", "gather"}
 SESSION = re.compile(r"^[A-Za-z0-9_-]+$")
-NOTE = ("This praxis step is running outside an act, so its result won't be filed anywhere. When it "
-        "finishes, offer to file the result into a task: an open one (work --task=<key>) or a new one.")
 UNREADABLE = ("This session's act marker, {0}, exists but can't be read as a marker, "
               "so no act counts as running in this session. Resume its task with work --task=<key> to write "
               "it again, or remove it.")
@@ -103,18 +99,13 @@ def main():
         steps = running.get("steps") if isinstance(running.get("steps"), list) else []
         mine = any(str(s.get("step") or "").split(":", 1)[-1] == name for s in steps if isinstance(s, dict))
         if mine and not str(running.get("answered") or "").strip():
-            note = UNANSWERED.format(str(running["task"]).strip(), plugin_name() + ":" + name)
+            note = UNANSWERED.format(str(running["task"]).strip(), skill)
             json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": note}},
                       sys.stdout)
         return
-    step = name not in NOT_STEPS and os.path.isdir(os.path.join(ROOT, "skills", name))
-    if name != "work" and not step:
+    if name != "work":
         return
-    parts = []
-    if os.path.exists(marker):
-        parts.append(UNREADABLE.format(marker))
-    elif step:
-        parts.append(NOTE)
+    parts = [UNREADABLE.format(marker)] if os.path.exists(marker) else []
     parts.append(SESSION_ID.format(session, marker))
     json.dump({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": " ".join(parts)}},
               sys.stdout)
