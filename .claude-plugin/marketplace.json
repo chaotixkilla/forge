@@ -7,12 +7,12 @@
     {
       "name": "praxis",
       "source": "./plugins/praxis",
-      "description": "Engineering work as skills: ten acts — developing, fixing a bug, reviewing, shipping, responding to an incident and more — run as steps held to shared engineering, evidence and writing craft."
+      "description": "Ask for engineering work in a few words and get it back finished: built, checked, recorded and explained. Works with your own version control, CI, tracker, chat and document tools."
     },
     {
       "name": "anvil",
       "source": "./plugins/anvil",
-      "description": "Authoring kit for building Claude Code plugins: scaffold, codify, audit, and release skills and whole plugins. Self-contained, config-less, parameterized by --plugin."
+      "description": "Build Claude Code plugins and prove that they help: write skills, measure them against plain Claude, audit and release."
     }
   ]
 }

@@ -1,29 +1,44 @@
 ---
 name: benchmark
-description: Prove whether a change to a target plugin's skill is a net improvement or a hidden regression — run the changed and pre-change versions over the same scenarios, several times each, and compare outcomes with variance; or, executed over outcome cases, whether the skill beats the bare model at all, or whether the changed version beats its baseline in real sessions, with what each costs beside the answer. The heavyweight verification tier beneath dogfood; reach for it before a release, after a revise batch when regression risk is real, or before cutting instructions.
-allowed-tools: Read, Glob, Grep, Write, Bash
+description: Measure whether a skill helps, by running the same jobs with plain Claude, the skill, and its earlier version, and comparing results and cost. For proving a change, or deciding whether a skill should exist.
 metadata:
   flags:
-    --plugin=<name>: target plugin whose change is being evaluated (required — stop and ask if absent)
-    --against=<arm>: prior (default) compares the changed tree with its pre-change version by cold reads; bare runs the plugin against the bare model, no plugin loaded; prior-executed runs the changed tree against its pre-change version, both executed
-    --skill=<skill>: narrow to one skill; default is whatever the diff touches
-    --baseline=<ref>: override the baseline; default is the pre-change tree (prior) or the plugin's last release (prior-executed)
-    --model=<id>: the model both executed arms run on; default is the exact model this session runs on (bare and prior-executed)
-    --repeats=<n>: runs per arm — the variance knob; default pinned in signal-vs-noise
-    --scenarios=<ref>: reuse a curated scenario set instead of picking fresh
-    --report=<fmt>: inline (default) or artifact
-    --dry-run: frame the comparison and show the run plan, execute nothing
+    --plugin=<name>: the plugin to measure; asked for when it isn't clear
+    --skill=<name>: the skill to measure; what has changed since the last release when not given
+    --against=<bare|old|both>: what to compare with; both when an earlier version exists, else plain Claude
+    --runs=<n>: runs of each job for each side, 3 by default
+    --dry-run: show the jobs, the checks and the likely cost, and start no session
 ---
 Usage & examples — when to reach for this skill, and concrete flag invocations: see [usage.md](usage.md).
 
-Each numbered step's full procedure lives in the linked phase file — read it, then carry out the step. The phases cite the rules/ craft where it applies.
+The question is always what the user gets with the skill that they wouldn't get without it, and at what cost.
 
-**Executed lanes.** Each phase carries a section for the executed lanes (`bare`, `prior-executed`), which says what of the phase it replaces.
+## 1. Choose the jobs
 
-**A prior-version benchmark, cold or executed, needs a resolvable baseline.** If the plugin has no pre-change version to compare against — no prior release, an untracked tree — there is no delta to take, and benchmark stops rather than fabricate a verdict against nothing. When there is no *before* to beat, prove the version runs with dogfood instead, or measure it against the bare model, which needs no prior.
+Use the plugin's saved cases when they fit. Otherwise write two or three, following [cases.md](cases.md), and include one that nobody looked at while writing the skill. Write down what would count as better, the same and worse before anything runs, and don't move it afterwards.
 
-1. Frame the comparison: resolve the baseline via the configured version-control capability, then fix the one scenario set and the repeat count both arms will share before anything executes; in the executed lanes, review and freeze the outcome cases, then get the maintainer's go on the cases and, after a pilot, on the projected cost  — see [phases/01-frame-the-comparison.md](phases/01-frame-the-comparison.md); leans on [scenario-corpus-discipline](rules/scenario-corpus-discipline.md) and, in the executed lanes, [outcome-cases](rules/outcome-cases.md)
-2. Run both arms: delegate execution to dogfood — the two arms are the changed tree and the baseline, and each arm is run N times over the identical scenarios (N the repeat count signal-vs-noise pins, default 3), collecting a log per run; benchmark orchestrates the pairing and the repeats, it does not re-implement the runner; in the executed lanes, the outcome-arms script runs the arms as isolated headless sessions instead, plus a routing pass  — see [phases/02-run-both-arms.md](phases/02-run-both-arms.md); leans on [signal-vs-noise](rules/signal-vs-noise.md)
-3. Grade outcomes: recruit the critics as the assertion library (the full roster by default, dropped only where the change cannot reach a concern) against each arm's logs and the diff, and fall back to a blind reading only for the subjective residue no critic covers; in the executed lanes, the cases' own outcome graders grade both arms instead, and the grades a verdict turns on are audited against the session and workspace  — see [phases/03-grade-outcomes.md](phases/03-grade-outcomes.md); leans on [grading-the-ungradable](rules/grading-the-ungradable.md)
-4. Aggregate and decide: compare per-scenario outcomes across the repeats with their variance, and classify each scenario as improvement / regression / within-noise / inconclusive against the pinned threshold  — see [phases/04-aggregate-and-decide.md](phases/04-aggregate-and-decide.md); leans on [signal-vs-noise](rules/signal-vs-noise.md)
-5. Report and verdict: deliver the net verdict with regressions surfaced first — the one thing an A/B-with-repeats catches that a single pass cannot — backed by the per-scenario evidence  — see [phases/05-report-and-verdict.md](phases/05-report-and-verdict.md)
+Tell the user the jobs, how many sessions that makes, the most it may cost, and that the jobs' setup scripts run on this machine, and get a yes unless they have already agreed. `--dry-run` ends here.
+
+## 2. Run them
+
+`scripts/outcome_arms.py` in this plugin does the running; `--help` and the notes at its top explain it. Its folder is two levels above this skill's. For plain Claude alone:
+
+`python3 <script> run --plugin-dir <plugin folder> --cases <cases folder> --case <names> --measure screen --runs <n> --model <the model this session runs on> --judge-model sonnet --max-cost-usd <limit> --scaffold --out <new folder outside the plugin>`
+
+`--measure performance` runs the skill beside plain Claude, or beside the version given with `--baseline-dir`. `--measure reach` runs the skill alone, and `--measure routing` shows whether a plain request reaches it. Export an earlier version from version control into a temporary folder. A comparison with both takes two calls, each with its own `--out`, and plain Claude is run once.
+
+It can take longer than a command may, so run it in the background and wait for it to end. The results are in `result.json` and `runs/` under `--out`, where `without` is whichever side the skill was compared with. If it can't run here, say so and stop: reading the skill and guessing is not a measurement.
+
+## 3. Check before believing
+
+Read at least one result from each side in full, and every result that failed a check. A surprising score, or the same for everyone, is a reason to suspect the check first. Correct a wrong check and apply it yourself to the saved runs of every side, never one side only. Leave out runs broken by the machine, and say so.
+
+Look for what no check asked: something invented, a job left half done, length nobody needs, something the user would have to redo.
+
+Two or three runs show only large differences. Call a difference real when it holds in most runs, and otherwise call it a tie. When every side passes everything, the jobs show that nothing was lost, not that the skill helps.
+
+## 4. Report
+
+The answer first: keep it, change it, or remove it. Then a table with one row for each job, giving failed checks and cost per run for each side; what the skill adds and what it makes worse, each with an example from a run; the checks you corrected; and what wasn't tried. A tie with plain Claude means recommending removal, unless the skill holds a choice of the user's that the jobs didn't test.
+
+Save the jobs, and the results in the plugin's design notes when it has them.

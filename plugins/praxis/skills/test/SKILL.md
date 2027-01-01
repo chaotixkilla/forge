@@ -1,24 +1,26 @@
 ---
 name: test
-description: Establish whether a change does what it should by writing and running tests: frame the claim, map the suite, design risk-ranked discriminating cases, run the suite, tell failures from flakes, and report the verdict with coverage gaps. Never changes production code (develop, debug) or drives the running app (verify).
+description: Write and run tests that show whether a change does what it should.
 metadata:
   flags:
-    --changed: scope the run to what the change touched — its window from the merge base with the integration line to the working tree, the branch's commits included — the changed files plus their reverse-dependents, rather than the whole surface; a phase input to framing/mapping, not a separate mode
-    --from-spec=<path>: treat a spec file as the source of the claim under test — map each acceptance criterion to a concrete pass/fail check — instead of deriving the claim from the change; a phase input to framing
-    --until=<condition>: loop the verification until a stop condition is met (first failure, green, a repeat count, or a change-triggered watch) instead of a single pass — activates the run-until-signal module
-    --sandbox: run in a disposable, network/filesystem-isolated local environment with seeded fixtures, so the run is reproducible and side-effect-free — activates the isolated-sandbox module
+    --changed: test only what the branch and working tree change, and what depends on it (a phase input, not a behavior module)
+    --from-spec=<path>: test this spec's requirements as well, and answer for each (a phase input, not a behavior module)
+    --only=<ids>: with --from-spec, test only these requirements (a phase input, not a behavior module)
+    --until=<first-failure|n>: run again, unchanged, until something fails or this many times (a phase input, not a behavior module)
+    --sandbox: run on throwaway data with nothing sent outside (a phase input, not a behavior module)
 ---
 Usage & examples — when to reach for this skill, and concrete flag invocations: see [usage.md](usage.md).
 
-test owns no backend of its own: it is config-less. Running the project's suite and observing its behavior is in-environment execution (it discovers and runs the project's own test command, it declares no runner backend), `--changed` derives from local version control, committing the cases it authored once the change it tests is committed is local version control too, and `--sandbox` is resolved locally (a disposable scratch environment). So it declares no `config_requires`. It is a leaf: it returns the verdict to its caller and invokes no downstream skill.
+These tests stay, and people will trust them. They are good when one of them would fail if the behaviour were wrong, and when nothing else makes them fail.
 
-`--until=<condition>` reshapes [run-and-observe](phases/05-run-and-observe.md) — loop rather than a single pass: see [modules/run-until-signal.md](modules/run-until-signal.md). `--sandbox` reshapes the execution environment established in [set-up-the-harness](phases/04-set-up-the-harness.md): see [modules/isolated-sandbox.md](modules/isolated-sandbox.md).
+1. **Settle what must hold,** for what the request names, else for the branch's own commits and whatever isn't committed yet. Take it from the request, from the spec that `--from-spec` names, and from what the code promises its callers. `--changed` keeps to what those commits and the working tree change, and whoever depends on it. Where behaviour changed and nothing says it should have, that is a finding.
+2. **Learn how this project tests:** the command it runs, where tests live, how they are written and at what level. Write yours the same way, and use what is already there. When it has no way to run tests, say so and stop.
+3. **Choose the cases** by what is likely to break and what it would cost: ordinary use, the limits, what goes wrong, and what must be refused. Leave out a case that could only fail together with another. Check what a caller can see, not how it is done inside. Use the project's own parts for real and stand in only for what is outside it. Nothing may hang on the clock, chance, the network or the order tests run in.
+4. **See each new test fail** for the reason it exists: break the behaviour it guards, watch it fail, and put the code back exactly as it was, the user's uncommitted work included.
+5. **Run them with the project's whole suite, and find out what each failure is:** the code is wrong, it was already wrong before the change, the test expects something nobody promised, the setup is broken, or it fails only sometimes. One pass after a failure clears nothing. Correct a test that is wrong; never bend one to fit code that is.
 
-Each numbered step's full procedure lives in the linked phase file — read it, then carry out the step. The phases cite the rules/ craft where it applies.
+`--until=first-failure` stops at ten runs; either way, report what each run gave. `--sandbox` holds for the whole run; when it can't be arranged, say so and don't run on the real thing.
 
-1. Frame what to verify: pin the claim under test — what behavior must hold, at what test level, and what "passing" concretely means for this change — derived from the spec or the change, not guessed  — see [phases/01-frame-what-to-verify.md](phases/01-frame-what-to-verify.md)
-2. Map the surface: locate the code paths, seams, and existing test conventions the change touches; find where tests live and how this codebase already exercises similar surfaces  — see [phases/02-map-the-surface.md](phases/02-map-the-surface.md)
-3. Design the cases: enumerate the cases that actually discriminate — happy path, boundaries, failure modes, counter-examples that must NOT pass — prioritized by risk and pruned of redundancy, against a defined coverage-adequacy bar  — see [phases/03-design-the-cases.md](phases/03-design-the-cases.md)
-4. Set up the harness: establish fixtures, doubles, and the execution environment so cases run deterministically and in isolation; decide what is real vs. stubbed at each boundary  — see [phases/04-set-up-the-harness.md](phases/04-set-up-the-harness.md)
-5. Run and observe: execute the suite, watch real behavior, and separate genuine failures from flakes and environment noise before drawing conclusions  — see [phases/05-run-and-observe.md](phases/05-run-and-observe.md)
-6. Report the verdict: state the result against the framed claim, attach reproductions for failures, and surface coverage gaps and residual risk  — see [phases/06-report-the-verdict.md](phases/06-report-the-verdict.md)
+**Give back** the answer first: whether the code does what it should, as far as these tests reach. Then each failure, worst first, with the input, what should have happened and what did, those from before the change apart. Then what each test file you wrote covers, and what still has no test and what that risks. With `--from-spec`, give each requirement one result: *holds*, *fails*, *unsettled*, or *not checked* with the reason. A coverage figure can show where to look; it never shows that something works.
+
+Change no code outside the tests unless asked. A test that shows a real fault stays failing, neither skipped nor committed, until the code is put right. The others are committed on the change's branch when the change itself is already committed there and is the user's own; otherwise leave them uncommitted, and say so.

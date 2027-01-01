@@ -8,9 +8,12 @@ are mechanical facts about the files, with exactly one right answer and no readi
   * does every relative markdown link resolve to a file that exists
   * is every phase reachable from its SKILL.md spine, every rule, module and act reachable from
     some body file in its skill, and every craft-library file cited by some skill or agent
-  * does every frontmatter `name` obey the charset and match its own directory or filename
+  * does every frontmatter `name` obey the charset and match its own directory or filename, and
+    does every nested frontmatter value parse as YAML
+  * does the plugin record the anvil standard whose audits it last passed
+    (.claude-plugin/anvil.json, {"standard": N}), and is that the standard this anvil checks
 
-Those three are what this script owns. It exists because a model hand-executing a link-resolution
+Those four are what this script owns. It exists because a model hand-executing a link-resolution
 sweep over a few hundred files is slower, costs context, and — per the kit's own dogfood record —
 gets the subdirectory-relative cases wrong in a way a resolver never does. The audit still reads the
 judgment checks itself; this replaces the counting, not the thinking.
@@ -76,6 +79,44 @@ SPINE_STEP = re.compile(r"^\s*\d+\.\s")
 # its routing phase. Listing it here makes an act's links count as citations and its files checkable.
 BODY_SLOTS = ("phases", "rules", "modules", "adapters", "acts")
 
+# The standard a plugin is held to. A plugin's record of it (.claude-plugin/anvil.json) certifies that the
+# plugin last passed that standard's audits; a newborn shell passes them trivially, so new-plugin writes it.
+# The number moves when a plugin that passed before would now fail: a check added or tightened anywhere
+# audit takes a verdict from (this script and its page). A loosened or reworded check keeps it.
+# The new number gets its conversion in CONVERSIONS.
+STANDARD = 1
+STANDARD_FILE = os.path.join(".claude-plugin", "anvil.json")
+# From each older standard, what brings a plugin to the next one. A mechanical step names the script
+# that applies it; one that needs judgment names what build has to do.
+CONVERSIONS = {
+    0: "no recorded standard: run anvil's audit on the plugin; once it "
+       "reports nothing other than this, write .claude-plugin/anvil.json as "
+       '{"standard": 1}',
+}
+
+
+def standard_finding(plugin_dir: str, where: str) -> Finding | None:
+    """The finding for a plugin whose recorded standard is missing, unreadable, older or newer."""
+    path = os.path.join(plugin_dir, STANDARD_FILE)
+    have = 0
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                have = json.load(f).get("standard")
+        except (OSError, ValueError, AttributeError):
+            have = None
+        if not isinstance(have, int) or have < 1:
+            return Finding("medium", "standard-version", where,
+                           f'{STANDARD_FILE} must hold {{"standard": <n>}} with n a whole number from 1')
+    if have > STANDARD:
+        return Finding("medium", "standard-version", where,
+                       f"built under anvil standard {have}, newer than the {STANDARD} this anvil checks: update anvil")
+    if have < STANDARD:
+        steps = "; then ".join(CONVERSIONS[n] for n in range(have, STANDARD))
+        return Finding("low", "standard-version", where,
+                       f"recorded standard {have}, current {STANDARD}. To bring it forward: {steps}")
+    return None
+
 
 class Finding:
     __slots__ = ("severity", "kind", "where", "detail")
@@ -110,6 +151,36 @@ def frontmatter(text: str) -> dict:
         key, sep, val = line.partition(":")
         if sep and key.strip():
             out[key.strip()] = val.strip()
+    return out
+
+
+# A nested frontmatter value (a flag, an input, an output) YAML rejects when it is left unquoted: a
+# second ": " inside it, or a first character YAML reserves. One such line makes the whole block fail
+# to parse, and the harness then loads the skill with every frontmatter field dropped, its
+# description included, without an error anyone sees. That shipped in a skill for months, so it is
+# checked here. Top-level lines are not: the harness's validator accepts both forms there.
+FM_LINE = re.compile(r"^(\s+)([^\s:#][^:]*?):[ \t]+(\S.*)$")
+
+
+def frontmatter_breaks(text: str) -> list[tuple[int, str]]:
+    """The frontmatter lines YAML would reject, as (line number, reason)."""
+    if not text.startswith("---"):
+        return []
+    end = text.find("\n---", 3)
+    if end == -1:
+        return []
+    out = []
+    for lineno, line in enumerate(text[3:end].splitlines(), 1):
+        m = FM_LINE.match(line)
+        if not m:
+            continue
+        value = m.group(3).rstrip()
+        if value[0] in "\"'|>[{":
+            continue
+        if value[0] in "`@":
+            out.append((lineno, f"an unquoted value may not start with {value[0]!r}"))
+        elif ": " in value or value.endswith(":"):
+            out.append((lineno, "a second ': ' inside an unquoted value"))
     return out
 
 
@@ -175,12 +246,25 @@ def audit_plugin(plugin_dir: str, findings: list[Finding]) -> dict:
     def rel(p: str) -> str:
         return os.path.relpath(p, os.path.dirname(plugin_dir))
 
+    standard = standard_finding(plugin_dir, rel(os.path.join(plugin_dir, STANDARD_FILE)))
+    if standard:
+        findings.append(standard)
+
     # ---- link resolution, over every markdown file the plugin ships -------------------------
     all_md = md_files(plugin_dir)
     stats["files"] = len(all_md)
     for path in all_md:
         # authoring debris, checked on the raw text — it lives outside markdown structure, so the
         # code-stripping and placeholder rules below must not get a chance to excuse it
+        for lineno, reason in frontmatter_breaks(read(path)):
+            findings.append(
+                Finding(
+                    "high",
+                    "frontmatter-yaml",
+                    f"{rel(path)}:{lineno}",
+                    f"{reason}: the block fails to parse and loads with every field dropped; quote the value or reword it",
+                )
+            )
         for lineno, line in enumerate(read(path).splitlines(), 1):
             if DEBRIS.match(line):
                 findings.append(
@@ -282,6 +366,11 @@ def audit_plugin(plugin_dir: str, findings: list[Finding]) -> dict:
                             Finding("medium", kind, rel(rf), f"no citation from any body file in {name} — never loads")
                         )
 
+            # other files beside SKILL.md: loaded only through a link from the skill's own files
+            for sf in sorted(os.listdir(sdir)):
+                if sf.endswith(".md") and sf not in ("SKILL.md", "usage.md") and os.path.normpath(os.path.join(sdir, sf)) not in inbound:
+                    findings.append(Finding("medium", "orphaned-file", rel(os.path.join(sdir, sf)), f"no link from any file in {name} — never loads"))
+
             # usage.md: present, referenced off-spine, never as a spine step
             usage = os.path.join(sdir, "usage.md")
             if not os.path.isfile(usage):
@@ -368,7 +457,7 @@ def main(argv: list[str]) -> int:
                 f"{s['files']} md files, {s['links']} links checked"
             )
         if not findings:
-            print("\nno findings — links resolve, every body file is reachable, frontmatter is well-formed")
+            print("\nno findings — links resolve, every body file is reachable, frontmatter is well-formed, the standard is current")
         else:
             print(f"\n{len(findings)} finding(s):\n")
             for f in findings:

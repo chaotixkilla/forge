@@ -1,9 +1,9 @@
 # workspace — usage
 
-A tool-layer interface skill: the single place praxis decides where a task's work happens. It fronts the `workspace` capability, so an act or step names what it needs (a worktree for the task, a command run in the task's environment, a service started for it) and this skill resolves it to the configured container runtime, or to the host.
+A tool-layer interface skill: the single place praxis decides where a task's work happens. It fronts the `workspace` capability, so a skill names what it needs (a worktree for the task, a command run in the task's environment, a service started for it) and this skill resolves it to the configured container runtime, or to the host.
 
 ## When to use
-- An act gives a task its worktree, or tears it down at close-out.
+- A task needs its worktree, or no longer does.
 - A step runs the project's code: tests, linters, scratch scripts, dependency installs, migrations, a service.
 - A task needs its own database, bucket or key prefix on a shared server, or its own instance of a service.
 

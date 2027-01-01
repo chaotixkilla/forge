@@ -85,16 +85,16 @@ When two levels both seem to fit, the higher one wins only if you can name the e
 
 This scale grades a claim that rests on sources. Two terms define the levels:
 
-- An **origin** is a source that doesn't draw on another source already counted, as [triangulate-before-trusting](triangulate-before-trusting.md) counts them.
+- An **origin** is a source that doesn't draw on another source already counted. Ten posts citing one article are one origin, and a source that can't be shown to be first-hand counts with the one it may be repeating.
 - A source is **credible** when it has an accountable author with standing on the topic. From strongest down, that is the claim's definitive origin, a vetted synthesis (peer-reviewed or editorially overseen), or an identified expert's unvetted first-hand analysis. Unvetted community voice is not credible in this sense, however much of it agrees. One source is **clearly stronger** than another when it sits higher on that order.
 
 `(basis: maintainer, 2026-10-02)`
 
-- **established**: two or more independent origins, each a vetted synthesis or stronger, converge on the claim, and no credible contradiction stands. A single source also establishes a claim when it is the claim's definitive origin, by [prefer-primary-sources](prefer-primary-sources.md)'s test.
+- **established**: two or more independent origins, each a vetted synthesis or stronger, converge on the claim, and no credible contradiction stands. A single source also establishes a claim when it is the claim's definitive origin: the one that would publish the correction if the claim were wrong, such as the vendor for its own product or the standard for what it defines.
   - *Anchor (top):* the language specification defines the default, two independent reference texts that trace to it agree, and a deliberate search for dissent found none.
 - **corroborated**: at least two independent origins agree, at least one of them credible, but a gap keeps the claim short of established. The gap is that the strongest agreeing source is one expert's unvetted word, a tension in detail the claim doesn't assert is left unresolved and noted, or the support is slightly indirect: it bears on this specific claim without stating it outright. Support attaches to the specific claim, and a source that backs only an adjacent claim doesn't count.
   - *Anchor:* two named practitioners' write-ups, each independent of the other, report the same rate limit, and nothing from the vendor states it.
-- **contested**: credible sources genuinely disagree, and the evidence doesn't resolve the disagreement to one side. The claim is delivered as the dispute, per [surface-disagreement](surface-disagreement.md).
+- **contested**: credible sources genuinely disagree, and the evidence doesn't resolve the disagreement to one side. The claim is delivered as the dispute: where exactly the sources part, and each position with who holds it and why, never a middle neither holds.
   - *Anchor:* the vendor's documentation says the limit applies per key, while an expert's published benchmark measures it per account, and neither one accounts for the other.
 - **single-source**: the claim rests on one independent origin. That covers one source, several sources that trace back to one, a citation chain that dead-ends before reaching its origin, and agreement only among sources that aren't credible. It also covers a claim that was never checked beyond the source it arrived from.
   - *Anchor (bottom):* one forum answer asserts it, the link it cites is dead, and no independent origin turned up.

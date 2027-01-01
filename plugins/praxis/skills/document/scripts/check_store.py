@@ -101,11 +101,15 @@ def live_names(kinds, iid):
 
 
 def main(argv):
-    if len(argv) != 2:
+    if len(argv) != 2 or argv[1] in ("-h", "--help"):
         print(__doc__, file=sys.stderr)
+        return 0 if len(argv) == 2 else 2
+    try:
+        with open(argv[1], encoding="utf-8") as fh:
+            store = json.load(fh)
+    except (OSError, ValueError) as e:
+        print(f"check_store: cannot read {argv[1]}: {e}", file=sys.stderr)
         return 2
-    with open(argv[1], encoding="utf-8") as fh:
-        store = json.load(fh)
 
     out = {"findings": [], "flags": [], "to_verify": []}
 

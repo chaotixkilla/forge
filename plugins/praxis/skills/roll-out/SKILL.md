@@ -1,19 +1,24 @@
 ---
 name: roll-out
-description: Take a merged change from the shared line out to an environment: check the environment deploys from that line, size a reversible rollout to the change's risk, promote it, confirm it arrived, and judge from post-ship signals whether its health holds. Returns the outcome and health verdict; reporting them is the caller's.
+description: Take a merged change out to an environment — confirm that environment deploys from the branch it merged into, release at a pace that fits what a mistake would cost, confirm it arrived, and judge from live signals whether it is healthy.
+disable-model-invocation: true
 metadata:
   flags:
-    --target=<env>: the environment to roll out to; without one nothing rolls out, since no default deploy environment exists (a phase input read by assess-the-rollout)
-    --watch: stay attached through the rollout and the post-ship signal window until they settle, then return the settled verdict (activates watch-the-pipeline)
-    --on-fail=<abort|continue|ask|rollback>: policy for a failed rollout or a health verdict that fails, overriding the default stop-and-report (activates failure-policy)
-    --dry-run: report the environment, the strategy and the promotion that would run, without promoting
+    --target=<env>: the environment to release to (a phase input, not a behavior module)
+    --watch: stay until the release and its signals settle, instead of reporting how they look now (a phase input, not a behavior module)
+    --dry-run: report the environment, the pace and the release that would run, and change nothing (a phase input, not a behavior module)
 ---
 Usage & examples — when to reach for this skill, and concrete flag invocations: see [usage.md](usage.md).
 
-Each numbered step's full procedure lives in the linked phase file — read it, then carry out the step. The phases cite the rules/ craft where it applies. roll-out owns no backend of its own: it promotes and awaits runs through the [ci](../ci/SKILL.md) skill and reads post-ship signals through the [telemetry](../telemetry/SKILL.md) skill, each the doer that owns its own prerequisite.
+A release reaches people. Know how to take it back before it goes out.
 
-`--on-fail=<policy>` sets what happens when the rollout fails or its health verdict fails: see [modules/failure-policy.md](modules/failure-policy.md).
+1. **Know the environment.** Release only to one the user named, with `--target` or in the request; there is no default, so ask when none is. Confirm from the project's deploy configuration that it deploys from the branch the change merged into. If it doesn't, or that can't be told, release nothing and say so.
+2. **Size the pace to the cost of being wrong.** What a redeploy puts back can go out at once. What would hurt many people goes out in stages. What can't be undone, such as removed data or a changed public contract, goes behind a switch that turns off without a redeploy, or in steps that each can be reversed; without one of those, stop and ask. When production is already broken, speed counts for more, but the way back still has to exist.
+3. **Release** through [ci](../ci/SKILL.md), respecting any approval or delay the environment enforces. Accepted is not arrived: confirm the new version is running before saying so.
+4. **Judge its health** through [telemetry](../telemetry/SKILL.md): errors, latency, traffic and load for the part that changed, against how they looked before. Say which it is: healthy, with what was watched and for how long; unhealthy; too early to tell; or not checked, and why. A few quiet minutes are not proof. `--watch` stays until the release and its signals settle; without it, report how they look now.
 
-1. Assess the rollout: confirm the named environment deploys from the branch the change merged into, and assign the change's risk tier, raised for a hotfix  — see [phases/01-assess-the-rollout.md](phases/01-assess-the-rollout.md)
-2. Promote: roll the change out at the pace its risk tier sets, through any environment gating, and confirm it reached the scope this run promotes to  — see [phases/02-promote.md](phases/02-promote.md)
-3. Confirm its health: read the post-ship signals against their baseline, reach the health verdict, and return the run's outcome  — see [phases/03-confirm-healthy.md](phases/03-confirm-healthy.md)
+`--dry-run` stops before step 3 and says what would be released, where and at what pace.
+
+If the release fails or looks unhealthy, stop there and recommend going back or going on, with the evidence. Reverse it without asking only when the user has already said to.
+
+The result is what is running where, how much of it is exposed, its health, how to take it back, and what remains, such as the next stage or removing a switch.

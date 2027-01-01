@@ -17,4 +17,4 @@ Reversibility is **not** purely intrinsic to an artifact — it is partly a func
 
 **Standing directive:** where a Type 1 decision can be *converted* into a Type 2 one cheaply — a version negotiation, an abstraction you own, a reversible migration path — prefer designing that in over deliberating the irreversible choice.
 
-Related: [justify-every-moving-part](justify-every-moving-part.md) (a reversible part is a cheaper bet), [preserve-the-why](../writing/preserve-the-why.md) (a one-way decision most needs its rationale recorded).
+A one-way decision most needs its rationale recorded.

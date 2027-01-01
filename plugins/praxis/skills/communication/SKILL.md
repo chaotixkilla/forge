@@ -1,6 +1,7 @@
 ---
 name: communication
 description: Run a messaging operation (read a discussion thread, post a message or status update) against the configured conversation backend's adapter. A tool-layer port, called by other skills.
+disable-model-invocation: true
 metadata:
   flags:
     --dry-run: show the operation that would be performed, without performing it
@@ -14,7 +15,7 @@ A thin port over the conversation backend: it names the capability, and the conf
 
 1. Resolve the provider: read tools.communication — the provider + transport configured for this project
 2. Take the requested operation and its inputs from the caller — one of: **read a thread** (a discussion thread's messages, participants, and ordering, by reference — for the caller to distill its decisions, constraints, and open points); **post a message** (a notification or status update to a channel or a person)
-3. Before a post, confirm the target is one [who-may-be-reached](rules/who-may-be-reached.md) allows. Dispatch to the matching adapter: the concrete provider calls live in adapters/&lt;provider&gt;. With no adapter for the provider, or with the slot's `adapter` set to `learned`, dispatch through the user's learned map instead ([dispatch-through-a-learned-map](../learn-adapter/rules/dispatch-through-a-learned-map.md)), which [learn-adapter](../learn-adapter/SKILL.md) writes at first contact.
+3. Before a post, confirm the target is one [who-may-be-reached](rules/who-may-be-reached.md) allows. Dispatch to the matching adapter: the concrete provider calls live in adapters/&lt;provider&gt;. With no adapter for the provider, or with the slot's `adapter` set to `learned`, dispatch through the user's learned map instead ([dispatch.md](../learn-adapter/dispatch.md)), which [learn-adapter](../learn-adapter/SKILL.md) writes at first contact.
 4. Return the result to the caller — for a read, the thread's messages, participants, and ordering; for a post, the delivered message's reference (a stable id or link), always returned once the message is delivered even if a follow-on step (fetching the link) couldn't complete — that step is flagged against the reference so the caller never re-posts and duplicates the message — or, for a post step 3 held, **withheld**: the message returned undelivered with the target named, for hand delivery; or a capability-level failure the caller can react to: unsupported (a learned map can't perform it, or can't show a guarantee kept, named), unavailable, not-found, retryable (back off and re-attempt), or permanent (the caller must reconcile, not retry), never a raw provider error
 
 ## Guarantees

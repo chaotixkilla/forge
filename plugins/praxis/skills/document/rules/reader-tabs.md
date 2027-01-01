@@ -23,16 +23,16 @@ In this order. A tab appears once a type it hosts is in the documentation plan, 
 | Runbook | plan | runbook; SLO document | runbook | objective, alert, procedure |
 | Glossary | plan | glossary | glossary | term |
 
-*Now* holds what changes while the work runs. *The plan* holds what is agreed before the work acts on it. A type the table doesn't name goes to the tab of the type its Page line puts it on; one with a page of its own takes a tab of its own under *the plan*, after Glossary in the order the types entered the plan, labelled with its type file's title. System documentation stays the group [publish-and-link](../phases/03-publish-and-link.md) names, under *the plan*. Work records (each round's plan, round records, review records, the task history, the scratchpad, and the group pages that list them) are **records**: their own area, reached by one link, never mixed into the reader's tabs. A records page carries its title and `part: records`, and no other head. (basis: maintainer, 2026-11-12, the epic's documents kept apart from the working rounds)
+*Now* holds what changes while the work runs. *The plan* holds what is agreed before the work acts on it. A type the table doesn't name goes to the tab of the type its Page line puts it on; one with a page of its own takes a tab of its own under *the plan*, after Glossary in the order the types entered the plan, labelled with its type file's title. System documentation stays a group of its own, under *the plan*. Work records (each round's plan, round records, review records, the task history, the scratchpad, and the group pages that list them) are **records**: their own area, reached by one link, never mixed into the reader's tabs. A records page carries its title and `part: records`, and no other head. (basis: maintainer, 2026-11-12, the epic's documents kept apart from the working rounds)
 
 ## What a tab carries
 
 - **Its label**, the table's, used in the navigation.
 - **No notes about the document** on the tab: no footer naming its type, key or date, and no review or check lines; those belong to the tab's page as filed and to the developer's report.
 - **Its head:**
-  - the kicker is the tab's label, but the main page's, which is its family's name, such as `The change`;
+  - the kicker is the tab's label, but the main page's, which is its kind, such as `Bug fix` (basis: derived — the record's title leads with it);
   - Map, which hosts no type, takes its headline and lead from the map's own findings: where to start, where the work converges, and the tier-1 question nobody is named to decide;
-  - the headline is the claim [shape-the-document](../phases/02-shape-the-document.md) puts first, taken from the first hosted type in the table's order, unless another hosted type holds a blocking item still `open` or `lean`, whose title then is the headline;
+  - the headline is the claim the page puts first, taken from the first hosted type in the table's order, unless another hosted type holds a blocking item still `open` or `lean`, whose title then is the headline;
   - the headline follows [the words on a tab](#the-words-on-a-tab), but a title made the headline is quoted whole, never shortened;
   - the headline and lead never contradict a verdict the instrument computes, a computed check's result or a field it derives such as Data's verdict on whether an assessment is owed, and restate no count it computes but the lead's two below, which equal the instrument's (basis: benchmark, 2026-11-13, a headline said an assessment was presumed owed while the computed verdict said it may be);
   - the lead says, in two or three sentences, how many of the tab's items are `open` or `lean` and how many due points have passed, in that order, and names the first thing to act on;

@@ -4,8 +4,8 @@ A [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin marketplace.
 
 | plugin | what it is |
 |---|---|
-| **anvil** | An authoring kit for building Claude Code plugins — skills that scaffold, codify, audit, and release other plugins. Self-contained and config-less. |
-| **praxis** | Codifies engineering/SDLC processes — spec, plan, review, and more — as skills and subagents. Configured per project on first run. |
+| **anvil** | Build Claude Code plugins and prove that they help: write skills, measure them against plain Claude, audit and release. No setup needed. |
+| **praxis** | Ask for engineering work in a few words and get it back finished: built, checked, recorded and explained. Set up once per project. |
 
 ## Install
 

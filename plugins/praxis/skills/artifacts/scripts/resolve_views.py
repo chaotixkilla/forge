@@ -477,17 +477,27 @@ def markdown(key, res):
     return "\n".join(lines)
 
 
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except ValueError as e:
+        raise ValueError(f"{path}: not JSON ({e})") from None
+    except OSError as e:
+        raise OSError(f"{path}: {e.strerror}") from None
+
+
 def main(argv):
     args = [a for a in argv[1:] if a != "--markdown"]
     if not args or len(args) > 2:
         print(__doc__, file=sys.stderr)
         return 2
-    with open(args[0], encoding="utf-8") as fh:
-        data = json.load(fh)
-    live = None
-    if len(args) == 2:
-        with open(args[1], encoding="utf-8") as fh:
-            live = json.load(fh)
+    try:
+        data = load_json(args[0])
+        live = load_json(args[1]) if len(args) == 2 else None
+    except (OSError, ValueError) as e:
+        print(f"resolve_views: cannot read {e}", file=sys.stderr)
+        return 2
     store = Store(data, live)
     out = {"rejections": [], "views": []}
     for entry in data.get("views", []):

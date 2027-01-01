@@ -8,8 +8,8 @@ A tool-layer interface skill: the single place the org's knowledge sources are r
 
 ## Not for / use instead
 - Reading a *local* file or a docs tree checked into the repo → that is ambient (any skill or agent reads it directly with ordinary file access); this port is for a knowledge space reached by reference through a configured backend. A `local` provider is served here only when it is the *configured* knowledge backend rather than the working tree.
-- Deciding *what to search for*, *which document answers the question*, or *how stale a document is* → the calling skill's judgment, and the `knowledge-base` lane's method in particular; this port carries out the read it is handed and nothing more.
-- Weighing what a document says against the code, the history, or the open web → **gather**, which recruits the lanes and composes them; this port is one lane's transport, not the evidence engine.
+- Deciding *what to search for*, *which document answers the question*, or *how stale a document is* → the calling skill's judgment; this port carries out the read it is handed and nothing more.
+- Weighing what a document says against the code, the history, or the open web → the calling skill, such as **understand** or **deep-research**; this port only fetches.
 - *Writing* a document to a docs backend → **artifacts**, which owns `tools.artifacts`. This port never writes, and the two capabilities are configured separately even when they point at the same product; it does read the artifacts home as one of its sources.
 - Configuring which backend serves the capability → **init** (`init:knowledge`); this skill consumes the config, it does not set it.
 
@@ -21,7 +21,7 @@ A tool-layer interface skill: the single place the org's knowledge sources are r
 
 ## Gotchas
 - **It reads only.** The port never writes to the backend — no page created, edited, moved, or archived. A read is safe to repeat.
-- **It blocks without a configured source.** `config_requires: tools.knowledge` with `if_missing: guide via init:knowledge, else block` — a knowledge port with no source has nothing to read. Consumers that can proceed without the lane (**gather** dropping it with a note, **communicate** falling back to what the session holds) catch the unavailable signal and degrade on *their* side; this skill itself blocks.
+- **It blocks without a configured source.** `config_requires: tools.knowledge` with `if_missing: guide via init:knowledge, else block` — a knowledge port with no source has nothing to read. Consumers that can proceed without it (**communicate** falling back to what the session holds) catch the unavailable signal and degrade on *their* side; this skill itself blocks.
 - **Not every source can be searched.** A backend with no search, or a source with no root, answers a search `unsupported`. Reach it by fetching its entry references and following children and links from there — a walk, which can show a document is there but never that one isn't.
 - **"Could not reach it" and "it holds nothing" are different answers.** The port returns them as distinct outcomes, because a caller that conflates them reports an absence it never established. Callers must branch on which one came back rather than treating any empty return as a finding about the org.
 - **Results come back per source, unmerged.** Each source answers with its own outcome and references, tagged with its name; one source down leaves the others' answers intact. Deduplicating, ranking and weighing across sources is the caller's.

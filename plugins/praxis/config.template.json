@@ -18,8 +18,7 @@
                        "setup": { "kind": "dev-stack | dev-environment | container-build", "definition": [], "context": "", "lockfiles": [],
                                   "target": "", "project": "", "network": "" },
                        "env_files": [], "services": {}, "recipes": {} },
-    "coordination":  { "provider": "projects | session" },
-    "delegate":      { "roles": {}, "pins": [] }
+    "delegate":      { "roles": {} }
   },
   "output": {
     "brief":     true,

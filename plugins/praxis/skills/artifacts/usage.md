@@ -13,7 +13,7 @@ Take a finished page tree — one main page with ordered subpages, which may gro
 ## Not for / use instead
 - Sending a message, status update, or notification to people (a channel, a thread, a heads-up) → **communicate**. artifacts writes a document to a store; communicate delivers a message to humans. Publish the artifact, then communicate the link.
 - Wiring the home or an audience space — provider, transport, destination, credentials → **init** (specifically `init:artifacts`). artifacts consumes `tools.artifacts`; it does not configure it.
-- Opening a review request or landing a change in the codebase → **work**'s developing and shipping acts, or **land**. That's source control and delivery, a different capability than authoring a document artifact.
+- Opening a review request or landing a change in the codebase → **work**, or **land**. That's source control and delivery, a different capability than authoring a document artifact.
 - Producing the *content* of the artifact — the spec, plan, or report body → **spec** / **plan** / **deep-research** / **review**. artifacts is the last-mile writer; it moves an already-authored tree, it does not draft one.
 
 ## Examples

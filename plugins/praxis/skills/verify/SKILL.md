@@ -1,24 +1,25 @@
 ---
 name: verify
-description: Prove a change works end-to-end by driving the real running app through each framed flow's user entry point, telling defects from environment noise, with a per-flow verdict and reproductions. For a green suite that may still not work; not test (the suite), debug (a known failure) or triage and mitigate (live incidents).
+description: Prove a change works by driving the real running app the way a user would.
 metadata:
   flags:
-    --from-spec=<path>: derive the flows to exercise from a spec's requirements, and report per requirement rather than per flow — a phase input, not a module
-    --flows=<list>: exercise only these named flows instead of the set framed from the change; names are the project's own (checkout, password-reset), so the domain is open by design
-    --ux: add an experiential pass — walk each flow as a first-time user and record every point of confusion, not just whether it functioned (activates ux-walkthrough)
-    --as-user=<persona>[,<persona>...]: experience each flow as each named persona, including users of assistive technology, and report what that user encounters — one drive and one graded unit per persona (activates as-user)
-    --sandbox: stand the app up in a disposable, isolated environment so the run cannot touch real state (activates isolated-sandbox)
+    --from-spec=<path>: check this spec's requirements and answer for each (a phase input, not a behavior module)
+    --only=<ids>: with --from-spec, check only these requirements (a phase input, not a behavior module)
+    --flows=<list>: check exactly these flows, named as the project names them (a phase input, not a behavior module)
+    --ux: also report what is confusing or tiring for somebody using it for the first time (a phase input, not a behavior module)
+    --as-user=<persona>[,<persona>...]: also go through it as each of these users would, assistive technology included (a phase input, not a behavior module)
+    --sandbox: run it on throwaway data with nothing sent outside (a phase input, not a behavior module)
 ---
 Usage & examples — when to reach for this skill, and concrete flag invocations: see [usage.md](usage.md).
 
-verify owns no backend and needs none: standing up and driving a local application is **ambient** — the same way [develop](../develop/SKILL.md) reads the working tree — so it declares no `config_requires` and touches no external capability. Routing a verdict to people is [communicate](../communicate/SKILL.md)'s job, not a flag here. `--ux` adds an experiential pass: see [modules/ux-walkthrough.md](modules/ux-walkthrough.md). `--as-user` re-runs the flows in each named user's shoes: see [modules/as-user.md](modules/as-user.md). `--sandbox` isolates the running instance: see [modules/isolated-sandbox.md](modules/isolated-sandbox.md).
+Somebody will rely on the change because of this answer. It is good when everything it says works was seen working, in the real thing, reached the way its users reach it. Passing tests and code that looks right are not that.
 
-The distinction that defines this skill: a green suite proves the code passes the checks someone wrote for it; verify proves the *application does the thing*. Those come apart constantly — a flow that every unit test covers and that nobody can complete, a feature wired to no reachable entry point, a build that works and a page that never renders. So verify's evidence is always an observation of a running system, never a reading of the code, and it drives that system the way a user reaches it rather than through a harness ([reach-the-real-entry-point](rules/reach-the-real-entry-point.md)).
+1. **Settle what should be seen to happen.** The change is what the request names, else the branch's own commits and whatever isn't committed yet. Take the list from the request, those commits, and what the change tells its users in help and documentation. Write down each thing a user should now be able to do, in every form it is offered, what must be refused or stay as it was, and what the user should see. With `--from-spec` the list is the spec's requirements; with `--flows` it is exactly those flows.
+2. **Run the real thing** the way the project starts it, and make sure it is this code that is running. Note the version, the settings and whatever stands in for something real. When it can't be started without changing the project's code, that is the finding. Where a step would send, charge or alter something real, use a throwaway copy, or stop before that step.
+3. **Use it as its users do.** Come in where they come in and look where they would look: a success message is not the result, so go and see the result itself. Use the kind of data real use brings, more than one of everything, not only the simplest example. Calling the code directly or through its tests doesn't count. Write down what you did and what happened as you go.
+4. **When something goes wrong, find out what you are looking at.** Do it again from the same start. Try it without the change, to see whether it was already so. When the setup is to blame, repair it, say so, and do the step again. It is still a defect when the change needs something it never says it needs, or fails without telling the user.
+5. **Give each thing on the list one result:** *holds*, every step seen to work; *fails*, seen going wrong again when repeated; *unsettled*, tried but not established either way; *not checked*, with what stood in the way. A step you didn't see is never counted as working.
 
-Each numbered step's full procedure lives in the linked phase file — read it, then carry out the step. The phases cite the rules/ craft where it applies, and phase 5 is gated on the verdict scale.
+`--ux` goes through it once more as a newcomer and reports where they would stop, guess or go wrong, with what they saw there. `--as-user` goes through it with what each named user can see, knows and has to hand, and reports each one apart. Neither changes the results above. `--sandbox` holds for the whole run, not only the risky steps: throwaway data and nothing going out; when that can't be arranged, say so and don't run it on the real thing.
 
-1. Frame the observation: name the claim about running behavior under check and the concrete flows that would settle it — derived from the change, or from a spec under `--from-spec`, or given by `--flows`  — see [phases/01-frame-the-observation.md](phases/01-frame-the-observation.md)
-2. Stand the app up: get a real instance running and reachable, establish how a user reaches each flow, and record the environment the observation is scoped to  — see [phases/02-stand-the-app-up.md](phases/02-stand-the-app-up.md)
-3. Exercise the flows: drive each framed flow end-to-end through the real entry point, recording what was actually observed at each step rather than what should have happened  — see [phases/03-exercise-the-flows.md](phases/03-exercise-the-flows.md)
-4. Separate defect from environment: for every flow that did not behave as claimed, establish whether the fault is in the change or in the setup around it, and confirm a genuine defect reproduces  — see [phases/04-separate-defect-from-environment.md](phases/04-separate-defect-from-environment.md)
-5. Report the verdict: assign each unit one of the four shared results, attach a reproduction for every defect, and hand off rather than fix  — see [phases/05-report-the-verdict.md](phases/05-report-the-verdict.md)
+Fix nothing. **Give back** the answer first: whether it works, for what was checked and where. Then each failure, worst first: the exact steps and data to see it again, what should have happened, what did, and whether the change caused it. Then what is unsettled or not checked, and why, and what holds. A failure whose cause isn't known goes to [debug](../debug/SKILL.md).

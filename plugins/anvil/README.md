@@ -1,15 +1,15 @@
 # anvil
 
-> Build Claude Code plugins — scaffold, codify, audit, and release.
+> Build Claude Code plugins and prove that they help.
 
 [![version](https://img.shields.io/github/v/tag/chaotixkilla/forge?filter=anvil-v*&sort=semver&label=version&color=1f6feb)](https://github.com/chaotixkilla/forge/releases?q=anvil)
 [![license: MIT](https://img.shields.io/badge/license-MIT-3fb950)](https://github.com/chaotixkilla/forge/blob/main/LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-6E56CF)](https://docs.claude.com/en/docs/claude-code)
 
-**anvil is a plugin that builds plugins.** Its skills turn a process into a real, runnable skill,
-keep the skill layer honest with a set of audits, and ship the result to a marketplace — all from
-inside Claude Code. It's self-contained, config-less, and self-hosting: anvil builds, audits, and
-releases anvil.
+**anvil is a plugin that builds plugins.** It writes a skill as one page holding what Claude can't know by
+itself: your choices, your project's facts, and habits that runs have shown it gets wrong. It tries the
+skill on real jobs, and can measure it against plain Claude to show whether it helps. If it doesn't,
+anvil says so.
 
 ## Install
 
@@ -20,57 +20,53 @@ releases anvil.
 
 ## Skills
 
-Plugin-level skills take `--plugin=<name>`; the rest act on the marketplace as a whole.
-
-**Create**
-
 | skill | what it does |
 |---|---|
-| `new-plugin` | birth a new plugin — config posture, shell, and skill-pool design |
-| `scaffold-skill` | lay a new skill's slot skeleton (frontmatter + phases, rules, modules, and acts for an orchestrator) |
-| `codify` | turn a process into a skill's runnable procedure (the content engine) |
-| `add-component` | add an adapter, explorer, critic, rule, module, or hook |
-
-**Audit**
-
-| skill | what it does |
-|---|---|
-| `audit-tool-leaks` | scan the skill layer for concrete-tool leaks (the HARD RULE) |
-| `audit-contract` | check frontmatter, slot, flag, and config conformance |
-| `audit-context` | measure what skills cost to load, and whether the loads that matter happen |
-| `audit-packaging` | enforce the ships-vs-authoring boundary across the marketplace |
-
-**Ship & iterate**
-
-| skill | what it does |
-|---|---|
-| `release` | publish a plugin to the catalog, gated by the three audits |
-| `revise` | apply a batch of findings or feedback as the smallest verified change set |
-| `dogfood` | run a plugin's own skills on itself to surface friction |
+| `build` | create, change, repair or remove a skill or another part of a plugin |
+| `benchmark` | run the same jobs with plain Claude, the skill and its earlier version, and compare results and cost |
+| `audit` | find what would break a plugin or shouldn't ship |
+| `new-plugin` | start a plugin with a few first skills |
+| `release` | audit it, choose the version, write the notes, and update the catalog |
 
 ## Quick start
 
+Ask in plain words, or call a skill directly:
+
 ```
-# design and scaffold a new plugin
-/anvil:new-plugin
-
-# turn a process into a skill, then flesh it out
-/anvil:scaffold-skill --plugin=myplugin
-/anvil:codify --plugin=myplugin
-
-# keep it honest, then ship
-/anvil:audit-contract --plugin=myplugin
+/anvil:new-plugin for planning lessons
+/anvil:build --plugin=myplugin a skill for writing letters to parents
+/anvil:benchmark --plugin=myplugin --skill=parent-letter
 /anvil:release --plugin=myplugin
 ```
 
-## Under the hood
+`benchmark` starts real sessions and costs real money. It tells you how much at most, and asks first.
 
-Skills recruit read-only **explorers** to gather facts (`plugin`, `authoritative-sources`,
-`plugin-community-practices`) and **critics** to challenge the work before it lands (`leak-hunter`,
-`contract-skeptic`, `cold-executor`, `scaffolding-skeptic`, `economy-skeptic`, `boundary-keeper`,
-`standards-skeptic`).
-The skill layer names only capabilities — concrete tools live in adapters — so a skill reads the same
-whatever backend it runs against.
+## Coming from 0.3 or earlier
+
+| before | now |
+|---|---|
+| `scaffold-skill`, `codify`, `add-component`, `revise` | `build` |
+| `dogfood`, `benchmark` | `benchmark` |
+| `audit-contract`, `audit-tool-leaks`, `audit-packaging`, `audit-context` | `audit` |
+
+Plugins built with an earlier version keep working and need no changes.
+
+## Developing anvil, or a plugin you build with it
+
+An installed plugin runs from its install copy, so a skill or agent you've just edited in your working
+tree doesn't take effect until you reinstall. To run the working tree's copy instead, start the
+session with it:
+
+```
+claude --plugin-dir path/to/plugins/anvil
+```
+
+The working tree's skills and agents then replace the installed ones for that session. Pass
+`--plugin-dir` once per plugin you're changing.
+
+Each plugin records the anvil standard it was built under, in `.claude-plugin/anvil.json`.
+`audit` reports a plugin whose recorded standard is older than the current one, and names
+the conversion that brings it forward.
 
 ## License
 

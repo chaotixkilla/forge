@@ -13,7 +13,7 @@ For each item kind it holds, a type file declares:
   - decisions take `freeze`;
   - a design document's sections take `living`;
   - every other kind takes `baseline`.
-- **Agreement:** `needed`, or `none` for a kind that records what happened or was found rather than something to agree: a finding, a timeline event, a page's overview. A `none` kind's items are `recorded` (or `superseded` or `withdrawn`), never owe a decide-by, and never block on one. Its change regime governs only how its content is carried: a changed item stays `recorded`. By default a kind needs agreement, but the kinds of a type an act or a kit row names, such as a review, an audit, research, a spike, an incident or ship notes, default to `none`.
+- **Agreement:** `needed`, or `none` for a kind that records what happened or was found rather than something to agree: a finding, a timeline event, a page's overview. A `none` kind's items are `recorded` (or `superseded` or `withdrawn`), never owe a decide-by, and never block on one. Its change regime governs only how its content is carried: a changed item stays `recorded`. By default a kind needs agreement, but the kinds of a type that records rather than decides, such as a review, an audit, research, a spike, an incident or ship notes, default to `none`.
 - **Live fields** views may join, each with its type, the capability it is observed through, and what is observed, such as `ci: the latest run on the change's head`. They are observed at publish and never enter the item.
 
 A type also says whether it is **operational** (runbooks, alerts, SLOs), once for all its kinds. By default it isn't.
@@ -62,7 +62,7 @@ Every item carries the following. A property the result doesn't hold is shown as
   - The reverse of each link is derived, never stored, so the two directions can't disagree. (basis: NASA SWE-052 bidirectional traceability)
   - A target is an id in the task's documentation, restricted and held-back items included, or a link to something outside it, such as a need in the ticket, by its URL or by a key whose prefix no item kind declares.
   - A target that resolves to neither is a finding.
-- **`evidence`.** What the item's claims rest on: the sources [shape-the-document](../phases/02-shape-the-document.md) lists.
+- **`evidence`.** What the item's claims rest on: its sources, each linked and saying what it is.
   - Each piece is a link, or, for a conversation that has none, who took part and when.
   - A verification is evidence: one finished check, by a person or a run, with when, what was checked, its outcome, and the run or review it rests on. Its `outcome` is `holds` or `fails` and its `when` a date, so views and status read it; evidence without an outcome is a source, not a check.
   - A link that doesn't resolve is a finding.
@@ -101,7 +101,7 @@ Every item carries the following. A property the result doesn't hold is shown as
   - **When a result reopens an `agreed` item.** The item keeps its state, the developer is told, and an `open` question `opened-by` the item is filed. A drop returns the item to `proposed`, as above.
   - **The state is never inferred.** A requirement the spec states but nobody has agreed is `proposed`, however settled it reads. (basis: maintainer, 2026-11-11)
   - **A decide-by.** An `open`, `lean` or `proposed` item carries one: a date, or the gate it must be settled before. A gate counts as a date because the work is anchored to gates. A type may name one of a kind's own `when` fields as its decide-by, such as a risk's proximity; the item's decide-by is then that field. An item that has neither takes its type's due point in the documentation plan, written into its decide-by when it is shaped: before the build, `build start`; during the build, `end of round <n>` for the round that files it; at the gate that needs it, that gate; from its trigger, `end of round <n>` for the round that files it; after, `close-out`. An anchor a result gives in another form, for a decide-by or any `when` field, is mapped: a round to `end of round <n>`; a milestone, a slice or anything else stays in the item's body, and the value takes this fallback. (basis: maintainer, 2026-11-11)
-  - **Where state shows.** A changed state is not a content edit. An item's current state shows on the current round's pages and in views. A closed round's page keeps the state the item had when that page was filed ([pages-belong-to-their-task](pages-belong-to-their-task.md)). A type filed again in a new round carries all its items that aren't `superseded` or `withdrawn`, mentioned by the result or not, so the current page is complete. When an item's state changes and the current round hasn't filed its type, the type is filed again.
+  - **Where state shows.** A changed state is not a content edit. An item's current state shows on the current round's pages and in views. A closed round's page keeps the state the item had when that page was filed. A type filed again in a new round carries all its items that aren't `superseded` or `withdrawn`, mentioned by the result or not, so the current page is complete. When an item's state changes and the current round hasn't filed its type, the type is filed again.
 - **`first_state` and `first_filed`.** The state and date of the item's first filing, set then and carried unchanged when it is filed again.
 - **`state_changes`.** Each change of the item's state after its first filing, appended as `{"state": "<new state>", "date": "<the day it changed>"}` and never edited.
   - The day is the agreement's event date for a state an agreement sets, else the date of the filing that records the change.
@@ -214,3 +214,16 @@ Each finding is reported to the developer, naming the item and what's wrong:
 - a live-state value written into an item or an agreement.
 
 The developer supplies the missing value or changes the item, and the documentation publishes. Flagged patterns and held-back restricted items never block. (basis: maintainer, 2026-11-11, computed checks gate publishing)
+
+## Shared scales
+
+Set by whoever files the item, so the same choice gets the same value wherever it is filed.
+
+- `reversibility`: `one-way` or `two-way`, by the test in [design-for-reversibility](../../../craft/engineering/design-for-reversibility.md).
+- `reach`: `beyond the change` when what it settles is read or called by code or people outside the task's own change, such as a schema others read or a contract others call; else `within the change`.
+- `tier`: `1` when one-way and beyond the change, else `2`. (basis: Bezos 2015, Type 1 and Type 2 decisions)
+- `architectural`: `yes` when the choice adds, removes or replaces a part, a contract between parts, which part holds a kind of data, or an outside service the system depends on, a part being what is deployed or owned on its own; `no` for a choice inside one part. A new claim two services read from a token is `yes`; which library one service parses it with is `no`.
+- `probability` and `impact` of a risk, kept apart and never multiplied. (basis: Cox 2008, risk matrices)
+  - `probability`: `high` when it is more likely than not to happen before its proximity; `low` when it is unlikely, about one in five or less; `medium` between.
+  - `impact`: `high` when a gate or a north-star clause would be missed; `medium` when a gate would slip or a requirement be degraded; `low` when the work would absorb it.
+- `type` of a requirement: `functional`, what the system does; `quality`, how well a behaviour performs, measurably; `interface`, what another party relies on; `constraint`, a limit the solution must respect.

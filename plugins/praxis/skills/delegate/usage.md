@@ -1,25 +1,20 @@
 # delegate — usage
 
-A tool-layer interface skill: the single place a session hands a bounded piece of work to an executor and takes back a structured result. It fronts the `delegate` capability, so a worker names the role and the brief, and this skill picks the executor by the router and runs it.
+Hand one piece of work, or a second reading, to another coding tool and get back something checked.
 
 ## When to use
-- A worker hands a unit's implementation to another executor with a brief, a worktree and a result schema.
-- A review step wants a blind review, or a counter-review by the model that did not do the work.
-- A delegation needs a follow-up in the same thread, such as an answer or a fix.
-- A coordinator checks which executors have usage left before planning.
+- You want Codex to do the heavy part while this session steers, for example when your Claude usage is nearly spent.
+- You want a change read by a different model from the one that wrote it.
 
 ## Not for / use instead
-- Running a worker session for a unit beside a coordinator → **coordination**.
-- Deciding whether a result is good enough → the caller, which checks it at the boundary.
-- Making or tearing down a worktree → **workspace**.
+- Splitting a large job between several workers → **coordination**, which can give a piece to another tool through this skill.
+- An ordinary review → **review**.
 
 ## Examples
-- `run a delegation` for role `develop.implement` with a brief and a worktree — returns the result and its thread reference.
-- `resume a delegation` with the thread reference and "the tests fail on line 40; fix it".
-- `read availability` — usage, window and reset per executor.
-- `--dry-run run a delegation …` — shows the executor the router would choose and why.
+- `delegate have Codex implement the export endpoint` — writes the brief, runs it in its own worktree, checks the result and tells you what it corrected.
+- `delegate ask Codex to review this branch` — a second reading, each finding confirmed before you see it.
+- `delegate --dry-run …` — shows the brief and the tool, and runs nothing.
 
 ## Gotchas
-- **It never accepts the work.** The caller runs the tests and reads the diff before anything counts as done.
-- **A small job may not be worth delegating.** Each run to another executor carries a fixed start-up cost.
-- **A pinned role waits.** When its executor is out of usage, the work waits for the reset rather than moving.
+- It is only used when you ask or your project's settings give it a kind of work: `"roles": {"review": "codex"}` under `tools.delegate`.
+- Each hand-over has a start-up cost, so a small job is quicker done here.

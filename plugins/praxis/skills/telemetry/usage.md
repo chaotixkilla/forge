@@ -8,7 +8,7 @@ A tool-layer interface skill: the single place the observability backend is reac
 
 ## Not for / use instead
 - Reading a *local* log file for analysis → that is ambient (any skill reads it directly, e.g. debug's `--from-logs=PATH`); this skill is for a *hosted* log stream or store reached by reference.
-- Gathering code, docs, history, or prior-art evidence → the explorer fleet / **gather** (that is the knowledge/evidence engine); this port reads only the observability backend.
+- Finding out from code, history or documents → **understand** for the project's own, **deep-research** for outside sources; this port reads only the observability backend.
 - Configuring which telemetry provider backs the capability → **init** (`init:telemetry`); this skill consumes the config, it does not set it.
 - Deciding *what the signal means* or *what to do about it* → that is the calling skill's judgment (e.g. **debug** turns a spike into a reproduction target); this skill only carries out the read it is handed.
 

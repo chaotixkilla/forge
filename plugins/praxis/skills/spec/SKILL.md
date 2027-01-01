@@ -1,22 +1,26 @@
 ---
 name: spec
-description: Turn a fuzzy request into hard, testable, sequenced requirements: attack assumptions, quantify every vague adjective, structure the requirements, and carve scope into prioritized, independently shippable slices; optionally seeded from a tracker issue, a discussion or an approved scope source, and hardened under a strict gate.
+description: Turn a loose request into requirements that can be tested and built in order.
 metadata:
   flags:
-    --from-issue=<ref>: seed the spec from a tracker issue (title, description, acceptance criteria), then interrogate and harden it — activates the ingest-from-issue module
-    --from-discussion=<ref>: seed from a discussion thread's decisions, constraints, and open points — activates the ingest-from-discussion module
-    --from-scope=<ref>: hold every requirement to an outside source someone approved (a plan, a board, a brief) — activates the scope-source module
-    --strict: escalate the always-on testability check from warn to hard block — no requirement ships non-verifiable, no ambiguity unresolved, no assumption unconfirmed, no open question unanswered — activates the strict-gate module
-    --first-pass: return the structural skeleton after structuring and pause for steering, gaps marked open — activates the first-pass-draft module
+    --from-issue=<ref>: start from this tracker issue (a phase input, not a behavior module)
+    --from-discussion=<ref>: start from this conversation (a phase input, not a behavior module)
+    --from-scope=<ref>: keep every requirement within this approved plan, board or brief (a phase input, not a behavior module)
+    --strict: don't finish while a requirement can't be checked or a question or assumption is unsettled (a phase input, not a behavior module)
+    --first-pass: stop at the outline, with the gaps marked, so the user can steer (a phase input, not a behavior module)
 ---
 Usage & examples — when to reach for this skill, and concrete flag invocations: see [usage.md](usage.md).
 
-Each numbered step's full procedure lives in the linked phase file — read it, then carry out the step. The phases cite the rules/ craft where it applies. spec owns no backend of its own: it delegates evidence-gathering to the `gather` skill and every flag-borne capability (issue and discussion ingest) to a port skill, so it declares no `config_requires`.
+People will build, test and approve against this. It is good when anybody could take the finished work and say of each line whether it is met, when the person who asked would recognise what they wanted, and when nothing in it could go without somebody missing it.
 
-`--strict` raises the testability bar across the whole run from warn to block: see [modules/strict-gate.md](modules/strict-gate.md). `--first-pass` stops after structuring and returns a steer-me skeleton: see [modules/first-pass-draft.md](modules/first-pass-draft.md).
+1. **Find out what is wanted and why.** Work out who has the problem, what they do today and what should be different for them. Read how the thing behaves now, who else depends on that, and what the project has already decided. Put to the user the questions whose answers would change what gets built, all at once, each with the answer you recommend. When nobody answers, take the recommended one and mark it as an assumption.
+2. **Replace every loose word with a rule** that needs no judgment: a number, a limit, a list, an input and its result.
+3. **Write each requirement as something that will be true** of the result, not how to build it. One thing each, numbered, with an example, and one that must not happen where a reader could be in doubt. What the person who asked laid down stays as they said it; a problem with it is put to them, not corrected quietly. Name a technology only when it is imposed.
+4. **Cover what the request didn't mention,** where people could expect different things or a mistake would hurt: nothing there, too much, wrong input, not allowed, something failing; each option that already exists and can be combined with the new behaviour; what stays exactly as it is, and for whom. Add speed, privacy, accessibility and legal duties where they apply. What simply goes on as today takes one line for all of it.
+5. **Hold the scope.** Each requirement serves the need from step 1. What doesn't is left out, and named with the reason only when somebody would expect it.
+6. **Say what comes first.** Mark what the result is useless without and what can wait. Divide the work into parts that are each useful once shipped, name the requirements in each, and put a thin one first. When it can't usefully be divided, say why.
+7. **Read it back as the person testing it.** For each requirement, say how you would check it; rewrite the ones you couldn't, join the ones that say the same thing, and cut what nobody would dispute or miss. Then list apart from the requirements every rule you chose yourself that the person who asked could want otherwise, with what changes if they do, also when they left the choice to you; and what is still open, with who decides.
 
-1. Interrogate the prompt: attack the request with questions before writing anything; surface what was assumed, not just what was said  — see [phases/01-interrogating-prompts.md](phases/01-interrogating-prompts.md)
-2. Pin down the ambiguity: convert fuzzy intent into hard constraints; this is where most value is  — see [phases/02-pin-down-ambiguity.md](phases/02-pin-down-ambiguity.md)
-3. Structure the requirements: organize what you extracted into the house taxonomy, grounded against standing conventions  — see [phases/03-requirement-structuring.md](phases/03-requirement-structuring.md)
-4. Make it concrete and testable: every requirement pass/fail checkable, with examples, counter-examples, and explicit out-of-scope  — see [phases/04-making-it-concrete.md](phases/04-making-it-concrete.md)
-5. Sequence and size: carve scope into prioritized, independently shippable slices with dependencies and risks  — see [phases/05-sequencing-and-sizing.md](phases/05-sequencing-and-sizing.md)
+`--from-issue` and `--from-discussion` fetch their source through [project-mgmt](../project-mgmt/SKILL.md) and [communication](../communication/SKILL.md); what was agreed there stands, and what was only suggested is a question. `--from-scope` points each requirement to the part of the source it serves and lists what the source asks for that isn't covered; when the source can't be read, stop. `--strict` puts every assumption and open question to the user, and says the spec isn't ready while one is left. `--first-pass` gives the need, the headings and the open questions, then waits.
+
+It says what, and leaves how to [plan](../plan/SKILL.md). Follow the form and the level of detail of the project's own specs. Put it where the request says, else publish it as [document](../document/SKILL.md) does. **Give back** what it will deliver and what comes first, where the spec is, what you checked it against, and what you assumed or need answered.

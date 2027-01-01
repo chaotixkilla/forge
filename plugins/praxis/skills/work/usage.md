@@ -1,39 +1,22 @@
 # work — usage
 
-Start or resume a piece of engineering work and carry it through its act: the right steps, in the right order, with the task's documentation and memory entry kept current, and the results delivered where they belong.
+Take a piece of engineering work from a short request to a finished result. Every request takes the same route and ends the same way: committed, recorded and reported.
 
 ## When to use
-- You're starting engineering work that should leave a trace. work routes it to one of ten acts:
-  - **developing** — build or change behavior in your own code;
-  - **fixing-a-bug** — find and remove the cause of a defect;
-  - **reviewing** — judge someone else's change;
-  - **shipping** — land finished work and roll it out;
-  - **responding-to-an-incident** — restore a live production service;
-  - **maintaining** — keep code healthy without changing its behavior;
-  - **researching** — answer a question from outside sources;
-  - **prototyping** — answer a feasibility question with throwaway code;
-  - **auditing** — judge a whole system's security posture;
-  - **learning** — understand an unfamiliar part of the system and document it.
-- You're resuming a task from an earlier session and want it picked up where it stopped.
-- You want an act's steps run in their proper order, with nothing skipped silently.
+- You want something built, fixed, reviewed, shipped, investigated or explained, and want it finished rather than started.
+- You're picking up a task from an earlier session, yours or another's.
 
 ## Not for / use instead
 - One specific step on its own (review this diff, debug this failure) → that step's skill directly.
 - A quick question that produces nothing to review or keep → just ask it.
 
 ## Examples
-- `work add rate limiting to the export endpoint (PROJ-88)` — routes to developing: spec, plan, decompose, then each unit built, tested, verified, reviewed and opened for review.
-- `work review change 230` — routes to reviewing and runs its two passes.
-- `work checkout is failing for EU users` — routes to responding-to-an-incident: triage, mitigate, diagnose, communicate.
-- `work --task=review-230` — resumes that task where it stopped.
-- `work review change 230` again, after that review closed — reviews the change's new head as the task's next round, in the same documentation and log line.
-- `work --act=shipping --dry-run` — shows the steps it would propose and what it would record, without running or writing anything.
-- `work --attach how does the host decide when to call a connector's tools?` — during an open review, researches the question as part of the review's current round instead of asking whether to.
-- `work --tidy` — lists the worktrees, environments and shared images and caches that finished or idle tasks left, and clears the ones you pick; session start suggests it when it sees some.
-- `work --coordinate` — runs the round's independent pieces in parallel: this session coordinates and starts one worker session per piece itself; see the [coordinate](modules/coordinate.md) module. Without the flag, a round that splits is offered it once, defaulting to no.
-- `work --task=<key> --worker-of=<task key>` — the line a coordinator's brief carries: this session builds its piece's units and reports through its records; see the [worker](modules/worker.md) module.
+- `work add rate limiting to the export endpoint` — reads the project, builds and checks it, and leaves it on its own branch with a record.
+- `work checkout is failing for EU users` — treats it as a live problem: how bad it is, how to restore service, then the cause.
+- `work review change 230` — runs the review and reports what it found.
+- `work --task=export-rate-limit now ship it` — picks the task up from its record and takes it through merge and release.
+- `work --dry-run move the billing job to the new queue` — says what it understood and what it would do, and writes nothing.
 
 ## Gotchas
-- work never does a step's work itself: each step runs as its own skill, and document files the results.
-- Every step on an act's checklist is run, skipped under the act's own condition, or skipped by you with a reason. It is never skipped silently.
-- Steps never deliver; acts do, at close-out, and work does for a lone step it runs outside an act. Review requests, posts, published documents and work-items go out through the ports.
+- It stops to ask only when a wrong guess would be expensive and you haven't settled it: an open choice that changes the result, large work that could be cut another way, or something that can't be undone or reaches beyond this checkout. What you have settled it does, and it tells you in the report about any risk it saw.
+- Records live in the project's memory folder on this machine, outside the repository. Teammates see the commits and whatever you publish.

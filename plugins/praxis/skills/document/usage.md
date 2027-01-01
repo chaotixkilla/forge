@@ -1,21 +1,23 @@
 # document — usage
 
-File a task's documentation as its work happens: each result as the document type it belongs to, the task record kept as the hub, and the task log kept for people who don't use praxis.
+Write or update a document people will come back to and rely on.
 
 ## When to use
-- An act is running and a step's result needs a home in the task's documentation. The work orchestrator calls it for every result.
-- A task's status changed, and its record and log line should say so.
+- Something works in a way others need to understand, run, undo or approve.
+- A decision should still make sense to somebody who wasn't there.
+- A document the project has is wrong after a change.
 
 ## Not for / use instead
-- A message, status update or handoff pitched to people → **communicate**.
-- A finished artifact that isn't part of a task's documentation → **artifacts** directly.
-- A project-wide knowledge base → none. A task's documentation covers only what the task touched.
+- A message or a status update to someone → communicate.
+- Your own record of the work → work keeps it, in the project's memory folder.
+- A file that is already written and only needs publishing → artifacts.
 
 ## Examples
-- `document --task=review-230`, handed a review's result — files it as the review record, then updates the task record and the log.
-- `document --task=review-230 --dry-run` — shows each document and where it would land, without writing.
+- `document how sign-in decides who gets access` — explains it from the code, for the people who will change it.
+- `document --task=export-rate-limit` — writes what the team needs about that change, starting from its record.
+- `document the release steps for the billing service` — a procedure somebody can follow and back out of.
+- `document --dry-run the retry policy` — shows the document and where it would go.
 
 ## Gotchas
-- It never publishes to a backend directly. Everything goes through artifacts, which owns the artifacts backend's setup.
-- A task's pages aren't edited after the task ends. A later task writes its own and links back.
-- Pages say what was done in plain terms. No skill, step or phase names reach them.
+- It may answer that no new document is needed, and say what already covers it.
+- It goes into the repository when the project keeps such documents there, otherwise to the home set in the project's configuration. Sharing it with people is a separate step you ask for.
